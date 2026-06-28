@@ -1,0 +1,31 @@
+# Runtime state
+state/
+memory/
+Obsidian/
+cron-outputs/
+reports/
+archive/
+
+# Databases and logs
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+*.jsonl
+
+# Secrets / local config
+.env
+.env.*
+config/
+openclaw.json
+*token*
+*secret*
+*credential*
+
+# Python/cache
+__pycache__/
+*.pyc
+
+# OS/editor
+.DS_Store

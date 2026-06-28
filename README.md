@@ -1,0 +1,26 @@
+# Owl Skills
+
+Public, sanitized Owl agent guidance and skills.
+
+This repository contains:
+
+- `AGENTS.md`, `SOUL.md`, `TOOLS.md`, `IDENTITY.md`, `HEARTBEAT.md`, `MEMORY.md`: sanitized Owl runtime guidance.
+- `skills/owl-*`: Owl-specific skills for task service operation, research, reporting, finance, charting, and task management.
+
+Not included:
+
+- Task state, run logs, daily memory journals, reports, Obsidian vault content, databases, cron state, credentials, tokens, chat IDs, or private user data. `MEMORY.md` here is a sanitized long-term guidance file, not a runtime journal.
+
+## Install
+
+Copy the desired `skills/owl-*` directories into an Owl/OpenClaw workspace `skills/` directory, then reference the guidance files from the workspace root.
+
+## Privacy
+
+This export uses placeholder paths and delivery IDs such as:
+
+- `~/.openclaw/agents/owl/workspace`
+- `chat:<FEISHU_CHAT_ID>`
+- `<FEISHU_OPEN_ID>`
+
+Replace placeholders only in your private runtime workspace, not in this public repository.

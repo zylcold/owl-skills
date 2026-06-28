@@ -1,0 +1,4 @@
+interface:
+  display_name: "Owl Task Management"
+  short_description: "安全管理 Owl task-service 周期任务"
+  default_prompt: "Use $owl-task-management to inspect or safely manage Owl task-service tasks."
