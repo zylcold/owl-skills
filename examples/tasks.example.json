@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "example-research-task",
+      "title": "Example Research Task",
+      "description": "Sanitized example task for Owl task-service.",
+      "agent": "owl",
+      "priority": "P2",
+      "weight": 10,
+      "schedule": {
+        "every_hours": 24
+      },
+      "night_window": true,
+      "status": "ready",
+      "last_run": null,
+      "next_due": null,
+      "fail_count": 0,
+      "value_score": null,
+      "skipped_cycles": 0,
+      "skills": [
+        "owl-goal",
+        "owl-research",
+        "owl-acceptance",
+        "owl-report"
+      ],
+      "acceptance": [
+        "Define a clear goal.",
+        "Use at least two independent sources when possible.",
+        "Write a Research artifact and register it through task-service."
+      ],
+      "sources": [
+        "Public web or local sanitized data only."
+      ]
+    }
+  ]
+}

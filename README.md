@@ -6,6 +6,9 @@ This repository contains:
 
 - `AGENTS.md`, `SOUL.md`, `TOOLS.md`, `IDENTITY.md`, `HEARTBEAT.md`, `MEMORY.md`: sanitized Owl runtime guidance.
 - `skills/owl-*`: Owl-specific skills for task service operation, research, reporting, finance, charting, and task management.
+- `scripts/owl-task-service.py`: local CLI task dispatch service used by the `owl-task-service` skill.
+- `scripts/owl-dispatch-precheck.sh` and `scripts/owl-watch-stale-precheck.sh`: lightweight command wrappers for cron-driven dispatch and stale-run handling.
+- `examples/tasks.example.json`: minimal sanitized task definition/state file.
 
 Not included:
 
@@ -14,6 +17,21 @@ Not included:
 ## Install
 
 Copy the desired `skills/owl-*` directories into an Owl/OpenClaw workspace `skills/` directory, then reference the guidance files from the workspace root.
+
+For task-service:
+
+```bash
+mkdir -p state/task-service
+cp examples/tasks.example.json state/task-service/tasks.json
+python3 scripts/owl-task-service.py task-list --agent owl
+```
+
+Cron or other schedulers should call the precheck wrappers, not edit task state directly:
+
+```bash
+./scripts/owl-dispatch-precheck.sh
+./scripts/owl-watch-stale-precheck.sh
+```
 
 ## Privacy
 
