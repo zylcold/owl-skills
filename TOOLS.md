@@ -10,7 +10,7 @@
 - 每 3 个夜间周期自动触发一次
 - 连续任务失败后自动触发
 - 连续低价值产出后触发
-- user反馈后记录到改进队列
+- 用户反馈后记录到改进队列
 
 **怎么用：**
 1. 读取 `skills/capability-evolver/SKILL.md` 了解完整流程
@@ -135,20 +135,20 @@ mcporter call WebSearch.bailian_web_search query:"关键词" count:10
 
 `feishu_doc` 的 `create` action **不支持 `content` 参数**，只创建空文档。必须分两步：
 
-1. **create** → 创建空文档，拿到 `doc_token_placeholder`
+1. **create** → 创建空文档，拿到 `doc_token`
    ```json
-   { "action": "create", "title": "文档标题", "owner_open_id_placeholder": "ou_xxx" }
+   { "action": "create", "title": "文档标题", "owner_open_id": "ou_xxx" }
    ```
-2. **write** → 用返回的 `doc_token_placeholder` 写入内容
+2. **write** → 用返回的 `doc_token` 写入内容
    ```json
-   { "action": "write", "doc_token_placeholder": "返回的token", "content": "# Markdown内容..." }
+   { "action": "write", "doc_token": "返回的token", "content": "# Markdown内容..." }
    ```
 
 ### 常见坑
 - `create` 传 `content` 会被静默忽略 → 生成空白文档
 - 对已有文档 `write` 可能 403（文档级权限问题）→ 改用 `create` + `write` 新建
 - `write` 不支持 Markdown 表格 → 用列表格式替代
-- `owner_open_id_placeholder` 必须传请求用户的 open_id_placeholder，否则只有 bot 有权限
+- `owner_open_id` 必须传请求用户的 open_id，否则只有 bot 有权限
 
 ### 更新已有文档
 - 有权限时：直接 `write` 替换全部内容

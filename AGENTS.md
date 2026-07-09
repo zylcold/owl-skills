@@ -106,6 +106,7 @@
 - `Delivery Completeness Check` 必须由 task service 在最终记录中写入；禁止留下 `待写入` / `pending` / `⏳` 这类半成品状态
 - 若 Research 已生成但 task service 没有 artifact / outputs 记录，状态必须标为 `needs-reconcile`，不能标为 pass
 - 调研日报必须先做源记录对账：Research 文件数、outputs 行数、memory 记录数、issues 条目数必须分别列出；`runner ok` 不等于交付完整
+- 调研日报采用压缩详版：`摘要 -> 数据质量与覆盖 -> 上期预测回看 -> 核心判断 -> 预测与验证 -> 今日关注 -> 来源与关联`；不得再单独堆叠 `分报告详读`、`详细证据矩阵`、`风险与反证`、`行动清单` 造成重复
 
 详细规范见 `docs/owl-recording-standard.md`。
 

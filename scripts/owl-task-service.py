@@ -334,10 +334,10 @@ def task_for_add(payload: dict[str, Any]) -> dict[str, Any]:
             "status": "ready",
             "last_run": None,
             "last_summary": None,
-            "next_due": due_at(definition),
+            "next_due": iso(),
             "fail_count": 0,
             "value_score": 3,
-            "skipped_cycles": 0,
+            "skipped_cycles": FORCE_SKIPPED_CYCLES,
         }
     )
     return definition
@@ -739,6 +739,16 @@ def effective_task_weight(task: dict[str, Any], ts: dt.datetime | None = None) -
     return max(1, base), "normal"
 
 
+def dispatch_sort_key(task: dict[str, Any], ts: dt.datetime | None = None) -> tuple[int, int, str, str]:
+    effective_weight, _ = effective_task_weight(task, ts)
+    return (
+        -effective_weight,
+        -int(task.get("skipped_cycles") or 0),
+        task.get("next_due") or "",
+        task.get("id") or "",
+    )
+
+
 def normalize_fixed_schedules(data: dict[str, Any], ts: dt.datetime | None = None) -> bool:
     ts = ts or now()
     changed = False
@@ -824,11 +834,21 @@ def dispatch_snapshot(tasks: list[dict[str, Any]], agent: str) -> dict[str, Any]
         "completed_this_night": sorted(completed_this_night),
         "ready_tasks": sorted(
             [compact(task) for task in ready],
-            key=lambda item: (-item["skipped_cycles"], item.get("next_due") or "", item.get("id") or ""),
+            key=lambda item: (
+                -int(item.get("effective_weight") or 0),
+                -int(item.get("skipped_cycles") or 0),
+                item.get("next_due") or "",
+                item.get("id") or "",
+            ),
         ),
         "starved_tasks": sorted(
             [compact(task) for task in starved],
-            key=lambda item: (-item["skipped_cycles"], item.get("next_due") or "", item.get("id") or ""),
+            key=lambda item: (
+                -int(item.get("effective_weight") or 0),
+                -int(item.get("skipped_cycles") or 0),
+                item.get("next_due") or "",
+                item.get("id") or "",
+            ),
         ),
     }
 
@@ -849,7 +869,7 @@ def choose_task(tasks: list[dict[str, Any]], agent: str) -> tuple[dict[str, Any]
         meta["selected_reason"] = "fixed-schedule"
         return selected, meta
     if starved:
-        selected = sorted(starved, key=lambda t: (-int(t.get("skipped_cycles") or 0), t.get("next_due") or ""))[0]
+        selected = sorted(starved, key=dispatch_sort_key)[0]
         meta["selected_reason"] = "starved"
         return selected, meta
     if not ready:
