@@ -1,12 +1,11 @@
 ---
 name: owl-acceptance
-description: Owl 夜间任务验收技能。研究类 QUEUE 任务结束前必须使用，用于执行 Quality Gate、决定 pass/needs-review/fail，并在不达标时安排 10 分钟后的一次受控重试。
-tags: [owl, acceptance, quality-gate, retry]
+description: Owl 质量门诊断技能。用于 task-service quality-check 失败后定位缺口、决定 pass/needs-review/fail 和设计一次受控修订；常规成功流程无需加载。
 ---
 
 # Owl Acceptance
 
-用于每个研究类 QUEUE 任务结束前的验收阶段。验收结果决定任务是否允许标记为 `pass`。
+用于诊断结构化 quality-check 的失败结果。正常流程直接执行 task-service `quality-check`，无需加载本 skill。
 
 ## Required Inputs
 
@@ -50,9 +49,12 @@ Final: pass / needs-review / fail
 
 - `Goal answered`: 本轮 Goal 的核心问题已被直接回答。
 - `Sources >= 2`: 至少两个独立来源，或有明确合理的单源例外说明。
+- `External evidence`: 至少 3 个具体外部 URL、2 个独立域名；搜索引擎结果页、平台名和内部 wikilink 不计入。
 - `48h filter`: 最新发现符合最近 48h 约束；旧信息只作为背景。
 - `Previous comparison`: 已读取上一轮并写出增量、降温、升级或不变。
 - `Evidence chain`: 关键结论能追溯到 issue / repo / release / 帖子 / API / 文件。
+- `Temporal integrity`: 来源/事件日期不得晚于报告日期；超过任务 freshness window 的材料只能标为背景。
+- `Metric consistency`: 同一实体关键指标出现冲突时必须解释口径和采用值，不能任选其一。
 - `Close reading depth`: 对 RSS、文章、报告、讨论串逐条区分事实、观点、证据、新意和相关性；非研读任务可标 `n-a`。
 - `Hypothesis tested`: 至少一个明确假设被证据支持、削弱或证伪。
 - `Counter evidence considered`: 主动寻找并记录反证、分歧或不确定性。
@@ -66,6 +68,14 @@ Final: pass / needs-review / fail
 - `fail`: Goal 未回答、无有效来源、无证据链、关键文件写入失败。
 
 不得在 `Quality Gate Final != pass` 时把任务状态写成 `pass`。
+
+正文自检结束后还必须调用：
+
+```bash
+python3 scripts/owl-task-service.py quality-check --run-id <run-id> --profile research
+```
+
+只有结构化返回 `ok=true`，task-service 才接受 `complete --status pass`。
 
 ## 10-Minute Retry Policy
 
@@ -102,6 +112,6 @@ Final: pass / needs-review / fail
 - research written or n/a
 - outputs indexed
 - issues recorded or n/a
-- queue state synced
+- task-service state synced
 
 任何缺项都不允许结束本轮。

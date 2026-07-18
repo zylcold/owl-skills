@@ -1,7 +1,6 @@
 ---
 name: owl-task-service
-description: Owl 夜间任务派发服务交互技能。用于获取任务、开始运行、记录进度、登记产出/问题、完成交付和读取汇总。启用后禁止直接编辑 QUEUE.md 状态。
-tags: [owl, task-service, scheduler, dispatch, reporting]
+description: Owl 夜间任务派发服务交互技能。用于获取任务、开始运行、记录进度、登记产出与问题、执行质量门、完成交付和读取汇总。
 ---
 
 # Owl Task Service
@@ -10,11 +9,11 @@ Owl 的周期任务由本地任务服务管理。任务领取、进度、产出�
 
 ## Hard Rules
 
-- 不直接编辑 `tasks/QUEUE.md`。
 - 不手写任务状态字段：`last_run`、`next_due`、`fail_count`、`value_score`、`skipped_cycles`。
 - 不手工补 `outputs-YYYY-MM-DD.md` 任务行；由服务在 `complete` / `fail` 时写入。
 - `memory/YYYY-MM-DD.md` 的任务级执行记录由服务写入；agent 只负责在任务过程中调用 `progress` 记录关键节点。
-- 如果工具失败、数据不足、验收不通过，先调用 `issue`，再 `complete --status needs-review` 或 `fail`。
+- 如果工具失败、数据不足、验收不通过，先调用 `source-status` / `issue`，再 `complete --status needs-review` 或 `fail`。
+- 研究任务请求 pass 前必须先登记 artifact，再调用 `quality-check --profile research`；task-service 不接受正文自报的 `Quality Gate pass`。
 - 网络、限流、临时 API/工具不可用属于 transient failure：使用 `fail --type transient`，不得累计成永久 `broken`。
 - 每轮只执行 `next` 返回的一个任务。
 - 收到 task-service stale watcher 的状态更新 prompt 时，只处理 prompt 中指定的 `run_id`；不要调用 `next/start`。
@@ -23,7 +22,7 @@ Owl 的周期任务由本地任务服务管理。任务领取、进度、产出�
 
 ## Task Management
 
-查看、创建、修改、暂停、启用或禁用 task 定义时，先加载 `skills/owl-task-management/SKILL.md`。本 skill 只负责 `next/start/progress/artifact/issue/complete/fail` 运行生命周期。
+本 skill 只负责 `next/start/progress/artifact/quality-check/issue/complete/fail` 运行生命周期。定义管理请求直接使用 `owl-task-management`，不要同时加载两个 skill。
 
 ### 1. Get Next Task
 
@@ -34,7 +33,7 @@ python3 scripts/owl-task-service.py next --agent owl
 返回：
 
 - `status=selected`: 执行返回的 `task.id`。
-- `status=empty-ok`: 不执行任务；不要自行从 QUEUE.md 选任务。
+- `status=empty-ok`: 不执行任务；不要自行选择其他任务。
 - `status=active-run`: 有未完成 run；先处理该 run 或等待。
 
 ### 2. Start
@@ -68,6 +67,29 @@ python3 scripts/owl-task-service.py progress \
 - `acceptance`
 - `record`
 
+### 3.1 Source Health And Circuit Breaker
+
+任务开始后先读取全局来源健康状态：
+
+```bash
+python3 scripts/owl-task-service.py source-health --lookback 3
+```
+
+每次实际访问来源后记录结果：
+
+```bash
+python3 scripts/owl-task-service.py source-status \
+  --run-id <run-id> \
+  --source x-twitter \
+  --status unavailable \
+  --note "login wall; no usable results"
+```
+
+- 连续 3 次 `unavailable/failed` 后 `circuit=open`。
+- 熔断后本夜跳过重复完整搜索，只允许一次轻量探测；改用独立 fallback，并降低结论置信度。
+- 探测恢复后记录 `--status ok`，circuit 自动关闭。
+- `degraded` 不打开熔断，但必须进入 data quality 和 issue。
+
 ### 4. Artifact
 
 Research 或其他交付物生成后登记：
@@ -79,6 +101,16 @@ python3 scripts/owl-task-service.py artifact \
   --path "Obsidian/Work/Research/<topic>-YYYY-MM-DD.md"
 ```
 
+Research 必须保存具体外部 URL、来源/发布日期、抓取时间和数据时间戳。登记后立即运行结构化质量门：
+
+```bash
+python3 scripts/owl-task-service.py quality-check \
+  --run-id <run-id> \
+  --profile research
+```
+
+返回 `ok=false` 时先修订报告，再重新运行 `quality-check`。若无法补齐，使用 `needs-review` 收口；不得请求 pass。
+
 ### 5. Issue
 
 有异常或质量不足时登记：
@@ -88,6 +120,8 @@ python3 scripts/owl-task-service.py issue \
   --run-id <run-id> \
   --type tool \
   --severity needs-review \
+  --source reddit \
+  --source-status unavailable \
   --note "opencli reddit timeout; downgraded to bailian"
 ```
 
@@ -183,7 +217,7 @@ python3 scripts/owl-task-service.py night-audit --date YYYY-MM-DD --write-issues
 收到该 prompt 时：
 
 1. 不领取新任务。
-2. 不编辑 `QUEUE.md`。
+2. 不编辑任务定义或运行状态。
 3. 只处理 prompt 中指定的 `run_id`。
 4. 如果仍在执行，立即调用 `progress` 更新当前阶段。
 5. 如果已有交付物，先 `artifact`，再 `complete`。

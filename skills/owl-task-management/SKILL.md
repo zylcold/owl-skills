@@ -11,8 +11,7 @@ Manage task definitions through `scripts/owl-task-service.py`. Never edit runtim
 
 - Interpret bare `task`, `job`, `任务`, `查看任务`, `新增任务`, or `修改 job` as Owl task-service tasks.
 - Interpret `cron`, `openclaw cron`, `定时器`, an explicit cron job name/id, or outer wake/report scheduling as OpenClaw Cron; use `owl-jobs` for that route.
-- Treat `tasks/QUEUE.md` as read-only migration documentation.
-- Use `owl-task-service` for task execution lifecycle after management is complete.
+- This skill is self-contained for definition management. Do not load `owl-task-service` unless the user also asks to execute a task.
 
 Canonical paths:
 
@@ -63,7 +62,7 @@ Required definition shape:
   "description": "Question and expected value",
   "sources": ["specific source or tool"],
   "acceptance": ["observable acceptance criterion"],
-  "skills": ["owl-goal", "owl-acceptance", "owl-report"],
+  "skills": ["owl-research"],
   "notes": []
 }
 ```
@@ -76,7 +75,7 @@ Rules:
 - Use service weights P0=60, P1=25, P2=10, P3=5 unless there is a documented reason to override.
 - Set `market_sensitive=true` only for market-data-dependent financial tasks. The service applies a lightweight weekend downweight; it does not implement exchange holiday calendars.
 - Make acceptance criteria observable and include data gaps, artifact path, completion deadline, and prohibited output where relevant.
-- Include domain skills explicitly. A research task normally needs goal, research/domain, acceptance, and report skills.
+- Set exactly one primary skill. Use `owl-research` for general research or the matching domain skill for finance, gold, megacap, RSS, or Hermes.
 - Do not include runtime fields in create JSON: `status`, `last_run`, `last_summary`, `next_due`, `fail_count`, `value_score`, `skipped_cycles`.
 
 After creation, inspect it:

@@ -1,7 +1,6 @@
 ---
 name: owl-close-reading
 description: Owl 研读技能。用于 RSS 精读、文章研读、研究报告复盘和任何“读已有材料再提炼”的任务，要求逐条辨析事实、观点、证据、分歧、增量和行动含义，避免只做标题摘要。
-tags: [owl, reading, rss, analysis, synthesis]
 ---
 
 # Owl Close Reading
@@ -10,7 +9,7 @@ tags: [owl, reading, rss, analysis, synthesis]
 
 ## When To Use
 
-以下情况必须使用：
+以下情况可单独使用：
 
 - `RSS 技术趋势追踪`
 - 从每日 RSS 精读报告、新闻列表或文章集合中提炼趋势
@@ -84,4 +83,4 @@ RSS 任务不得只写“今天有哪些文章”。必须输出：
 - 不说明为什么重要。
 - 把 RSS 源失败后的搜索结果写成“RSS 精读”。
 
-完成研读后，若需要外部补证，继续使用 `owl-deep-research`。
+完成研读后，将结论交还当前主技能；是否补证由主技能决定，不指定下一项 skill。

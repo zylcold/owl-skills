@@ -1,16 +1,15 @@
 ---
 name: owl-goal
-description: Owl 夜间调研任务的 Goal 定义技能。研究类 QUEUE 任务开始前必须使用，用于把泛泛的“扫描/总结”收敛成可验收的问题、增量目标和决策信号。
-tags: [owl, research, goal, planning]
+description: Owl Goal 专项技能。仅在任务目标模糊、需要重构问题或用户明确要求规划研究目标时使用；常规任务由领域主技能直接完成 Goal contract。
 ---
 
 # Owl Goal
 
-用于每个研究类 QUEUE 任务的开始阶段。目标是先定义“要回答什么”，再开始搜索，避免调研变成浅层摘要。
+用于单独重构模糊研究目标。常规周期研究不需要加载本 skill。
 
 ## When To Use
 
-以下任务必须先使用本 skill：
+以下情况使用本 skill：
 
 - OpenClaw 生态监控
 - Code Agent 产品全景追踪
@@ -18,7 +17,8 @@ tags: [owl, research, goal, planning]
 - Swift 状态管理生态追踪
 - GitHub Trending 监控
 - Agent 架构深度调研
-- 任何需要搜索、调研、趋势判断、竞品对比的任务
+- 用户需求只有“扫描/看看/总结”，无法直接验收
+- 主技能多次跑偏，需要重新定义决策信号
 
 ## Required Output
 
@@ -67,8 +67,4 @@ tags: [owl, research, goal, planning]
 
 ## Handoff
 
-完成 Goal 后：
-
-- 若任务需要读取 RSS、文章、报告、issue/thread 或上一轮产出，先使用 `owl-close-reading`。
-- 所有研究类任务继续使用 `owl-deep-research` 做假设、反证、分歧和影响判断。
-- 然后使用 `owl-research` 做多源采集、48h 过滤、上一轮对比和证据链收敛。
+将 Goal 直接交还当前主技能继续执行，不指定或加载下一项 skill。

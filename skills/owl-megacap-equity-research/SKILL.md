@@ -1,7 +1,6 @@
 ---
 name: owl-megacap-equity-research
 description: Owl 重点科技公司股价与资讯跟踪技能。覆盖小米、Apple、NVIDIA、Alphabet，分析行情、公司事件、相对强弱并给出未来三个交易日可回测预测。
-tags: [owl, finance, equities, xiaomi, apple, nvidia, alphabet, forecast]
 ---
 
 # Owl Megacap Equity Research
@@ -17,16 +16,9 @@ tags: [owl, finance, equities, xiaomi, apple, nvidia, alphabet, forecast]
 
 只作研究与复盘，不构成投资建议。禁止买卖点、仓位、杠杆、目标收益或确定性承诺。
 
-## Required Sequence
+## Standalone Contract
 
-1. `owl-goal`
-2. `owl-close-reading`
-3. `owl-deep-research`
-4. `owl-finance-db-query`
-5. `owl-megacap-equity-research`
-6. `owl-chart`
-7. `owl-acceptance`
-8. `owl-report`
+本 skill 是重点公司任务的唯一主技能，自包含目标、历史查询、行情与事件、逻辑链、图表、预测、报告和自检。不要额外加载通用研究链。
 
 ## Historical Baseline
 
@@ -147,15 +139,15 @@ Fact/Data -> Earnings/Cash-flow or risk mechanism -> Relative valuation/position
 
 ## Chart Requirements
 
-重点科技公司报告必须使用 `owl-chart`，至少包含 2 个图表：
+重点科技公司报告必须直接生成至少 2 个 ChartsView 图表：
 
 1. 四家公司最近 5 个交易日相对各自基准的表现对比，或标准化价格走势。
 2. 公司事件/驱动权重，或未来三交易日 Base/Bull/Bear 情景占比。
 
-每个图表必须有 takeaway、ChartsView chart、数据表 fallback、来源编号、时间戳、币种/市场状态和缺口说明；Mermaid 只作兼容兜底。完成后运行：
+每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、币种/市场状态和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 6 个，四家公司明细优先写入 Finance DB。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
 
 ```bash
-python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/megacap-equities-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --require-table-fallback
+python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/megacap-equities-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --max-tables 6 --require-table-fallback
 ```
 
 图表校验失败时不得 `pass`。
@@ -166,7 +158,9 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/mega
 
 结构：Executive View、Previous Forecast Review、Timestamped Market Data、Charts And Company Dashboards、News/Event Matrix、Logic Chains、Cross-Company Synthesis、Base/Bull/Bear、Three-Session Forecast、Risks/Data Gaps、Finance DB Update、Acceptance Self-Check、来源与关联。
 
-正文遵循 `owl-report` 的证据链、反证、意义、判断和预测合同；双链只放文末。
+正文形成证据链、反证、意义、判断和预测闭环；双链只放文末。
+
+四家公司每个最新价格必须标明交易日期、市场时区、盘中/收盘状态、币种和具体外部 URL。报告至少包含 3 个外部 URL、2 个独立域名及 1 个结构化行情/公司公告来源；估算价格只能进入 data gap，不得作为已确认收盘价。完成 artifact 登记后必须运行 `task-service quality-check --profile research`。
 
 ## Finance DB
 

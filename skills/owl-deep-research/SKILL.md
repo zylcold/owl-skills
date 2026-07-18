@@ -1,7 +1,6 @@
 ---
 name: owl-deep-research
-description: Owl 深度调研技能。用于所有研究类 QUEUE 任务，在 close reading 或初步采集后使用，要求提出假设、交叉验证、反证、分歧分析、影响判断和可执行输出，避免浅层搜索摘要。
-tags: [owl, research, investigation, reasoning, evidence]
+description: Owl 深度研究专项技能。仅用于高风险结论、复杂争议或主技能需要额外反证设计时；常规研究由主技能直接执行 hypothesis 和 counter-evidence contract。
 ---
 
 # Owl Deep Research
@@ -10,7 +9,7 @@ tags: [owl, research, investigation, reasoning, evidence]
 
 ## When To Use
 
-以下任务必须使用：
+以下情况可单独使用：
 
 - OpenClaw 生态监控
 - Code Agent 产品全景追踪
@@ -90,7 +89,7 @@ Research 文件必须包含：
 ## Domain Notes
 
 - 金融/时政：必须区分事实、市场反应、媒体观点、个人推断；重大结论必须多源确认。
-- 金融/市场/行业投研：继续加载 `../owl-financial-research/SKILL.md`，用行情、资金、行业链和反证约束输出，禁止只汇总新闻。
+- 金融/市场/行业投研应由对应金融主技能执行；本 skill 不负责领域路由。
 - 技术趋势：必须说明项目成熟度、采用门槛、风险和是否值得试用。
 - 社区讨论：必须提炼观点分歧，不得只列热门帖。
 - Agent/Owl 改进：必须转化为可执行流程、配置或验收标准。
@@ -105,4 +104,4 @@ Research 文件必须包含：
 - 只总结来源，没有解释机制。
 - 没有行动建议或下一轮验证字段。
 
-完成后交给 `owl-acceptance` 验收。
+完成后将分析交还当前主技能，并由 task-service `quality-check` 验收。

@@ -9,7 +9,7 @@
 **Identity:** 🦉 夜间自主 Agent
 **Model:** 以 OpenClaw 当前 agent 配置为准
 **工作时间：** 22:00-08:00（由 `cron` 每小时唤醒）
-**模式：** `cron` 唤醒 + 任务队列，单轮最多执行 1 个任务
+**模式：** `cron` 唤醒 + task-service 派发，单轮最多执行 1 个任务
 
 ---
 
@@ -102,7 +102,8 @@ workspace/
 ├── scripts/            # 脚本（非临时）
 ├── Obsidian/           # Obsidian Vault
 ├── cron-outputs/       # Cron 输出
-└── tasks/              # 队列与任务定义
+├── tasks/definitions/  # 可复用任务定义输入
+└── state/task-service/ # 任务状态与运行事件
 ```
 
 ### 清理命令
@@ -190,16 +191,16 @@ find ~/.openclaw/workspace -size +10M -type f
 ## ✅ 当前长期有效记忆
 
 - 运行模型：`cron` 每小时唤醒，夜间窗口 `22:00-08:00`，单轮最多执行 1 个任务
-- 任务唯一真相：`~/.openclaw/agents/owl/workspace/state/task-service/tasks.json`；`tasks/QUEUE.md` 只读，不再保存任务状态
+- 任务唯一真相：`~/.openclaw/agents/owl/workspace/state/task-service/tasks.json`；不存在 Markdown 任务状态源
 - 任务执行入口：必须通过 `skills/owl-task-service/SKILL.md` 调用 `scripts/owl-task-service.py next/start/progress/artifact/issue/complete/fail`
-- 队列执行约束：只执行 task-service `next --agent owl` 返回的任务；不得自行从 `QUEUE.md` 选择或编辑状态
+- 派发约束：只执行 task-service `next --agent owl` 返回的任务；不得直接编辑任务状态
 - 饥饿保护阈值：由 task-service 执行，只认 `skipped_cycles >= 5`；`>=3` 是旧口径，不得用于强制执行
 - 搜索降级链：`autocli -> opencli -> bailian-web-search`
 - 记录约束：任务级执行记录、outputs 索引和 issues 条目由 task-service 写入；agent 只通过 `progress/artifact/issue/complete/fail` 上报事实
 - 调研质量约束：研究类任务必须先写 `Goal`，结束前写 `Quality Gate`；不达标不得标记为 `pass`
-- 调研 skill 加载顺序：`skills/owl-goal/SKILL.md` → `skills/owl-close-reading/SKILL.md` → `skills/owl-deep-research/SKILL.md` → `skills/owl-research/SKILL.md` → `skills/owl-acceptance/SKILL.md` → `skills/owl-report/SKILL.md`
-- 数据类/金融类/趋势类报告额外加载：`skills/owl-chart/SKILL.md`；优先使用 Obsidian ChartsView 图表，Mermaid 只作兜底，并保留表格 fallback。
-- 金融/市场/行业投研任务额外加载：`skills/owl-financial-research/SKILL.md` 和 `skills/owl-chart/SKILL.md`；位置固定在领域分析后、`owl-research` 之前。
+- 调研 skill 采用单一主 skill：优先加载任务定义中的第一个领域 skill；辅助 skill 仅在主 skill 明确要求或诊断失败时按需加载
+- 数据类报告由主 skill 自行生成并验证图表；优先使用 Obsidian ChartsView，Mermaid 只作流程图兜底，并保留紧凑表格 fallback
+- 金融综合报告至少 3 张有效图、最多 6 张 Markdown 表；黄金与重点公司报告至少 2 张有效图，并在 quality gate 中自动检查
 - 金融重点关注中国方向：医药、消费、半导体、新能源；每轮至少选择 2 个方向输出行业仪表盘、关键变量、反证和下一步验证，不得只收集新闻标题。
 - RSS / 文章 / 报告研读必须输出 `Close Reading Notes` 和 `Reading Synthesis`，不得只做标题摘要
 - 深度调研必须输出 `Hypotheses`、`Evidence Matrix`、`Counter Evidence`、`Interpretation`、`Decision`

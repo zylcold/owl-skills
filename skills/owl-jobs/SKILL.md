@@ -1,12 +1,11 @@
 ---
 name: owl-jobs
 description: Owl jobs/tasks 意图路由技能。用户只说 jobs、tasks、任务、查看/创建/修改/删除 job/task 时，优先按 Owl task-service 处理；只有明确提到 cron/openclaw cron/定时器/调度时才操作 OpenClaw cron jobs。
-tags: [owl, task-service, jobs, tasks, cron, scheduler]
 ---
 
 # Owl Jobs / Tasks Skill
 
-在 Owl 语境下，用户提到 `jobs`、`tasks`、`任务`、`job`、`task`、`查看/创建/修改/删除 job/task` 时，默认指 **Owl task-service 周期任务**，不是 OpenClaw cron jobs，也不是 `tasks/QUEUE.md`。
+在 Owl 语境下，用户提到 `jobs`、`tasks`、`任务`、`job`、`task`、`查看/创建/修改/删除 job/task` 时，默认指 **Owl task-service 周期任务**，不是 OpenClaw cron jobs。
 
 只有用户明确提到以下词时，才进入 OpenClaw cron jobs 路由：
 
@@ -45,7 +44,6 @@ tags: [owl, task-service, jobs, tasks, cron, scheduler]
 - Owl task-service CLI：`~/.openclaw/agents/owl/workspace/scripts/owl-task-service.py`
 - Owl 运行事件：`state/task-service/runs/YYYY-MM-DD.jsonl`
 - Owl 服务日志：`state/task-service/logs/YYYY-MM-DD.jsonl`
-- `tasks/QUEUE.md` 是只读迁移说明，不再保存任务状态。
 
 OpenClaw cron jobs 仅用于调度 Owl 启动、dispatch、晨报、会话初始化等外层定时器：
 
@@ -176,7 +174,7 @@ tail -50 ~/.openclaw/agents/owl/workspace/state/task-service/logs/YYYY-MM-DD.jso
 ## Safety Rules
 
 - 不读写 `cron/jobs.json.migrated`。
-- 不把 `QUEUE.md` 当作任务状态。
+- 不创建或读取第二套 Markdown 任务状态。
 - `jobs/task/任务` 默认是 Owl task-service；不要误判为 cron。
 - cron jobs 只负责唤醒、dispatch、报告、初始化等外层调度。
 - 不直接修改认证、账号、channel 配置。

@@ -19,10 +19,7 @@
       "value_score": null,
       "skipped_cycles": 0,
       "skills": [
-        "owl-goal",
-        "owl-research",
-        "owl-acceptance",
-        "owl-report"
+        "owl-research"
       ],
       "acceptance": [
         "Define a clear goal.",

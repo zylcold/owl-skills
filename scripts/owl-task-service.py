@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Owl task dispatch service.
 
-Local CLI service for Owl's nightly queue. It owns task selection, run state,
+Local CLI service for Owl's nightly tasks. It owns task selection, run state,
 progress events, delivery records, and daily summaries.
 """
 
@@ -11,7 +11,6 @@ import argparse
 import contextlib
 import datetime as dt
 import fcntl
-import hashlib
 import json
 import os
 import random
@@ -31,16 +30,17 @@ TASKS_FILE = STATE_DIR / "tasks.json"
 ACTIVE_FILE = STATE_DIR / "active-run.json"
 NOTIFICATIONS_FILE = STATE_DIR / "notifications.json"
 LOCK_FILE = STATE_DIR / ".lock"
-QUEUE_FILE = WORKSPACE / "tasks" / "QUEUE.md"
 MEMORY_DIR = WORKSPACE / "memory"
 REPORTS_DIR = WORKSPACE / "Obsidian" / "Work" / "Owl" / "reports"
 RESEARCH_DIR = WORKSPACE / "Obsidian" / "Work" / "Research"
+QUALITY_GATE_SCRIPT = WORKSPACE / "scripts" / "owl-report-quality-gate.py"
+CHART_GATE_SCRIPT = WORKSPACE / "skills" / "owl-chart" / "scripts" / "owl-chart-check.py"
 TZ = dt.timezone(dt.timedelta(hours=8))
 
 PRIORITY_WEIGHTS = {"P0": 60, "P1": 25, "P2": 10, "P3": 5}
 FORCE_SKIPPED_CYCLES = 5
 TERMINAL_RUN_EVENTS = {"run_completed", "run_failed"}
-ACTIVE_ACTIVITY_EVENTS = {"run_started", "progress", "artifact_added", "issue_added", "quality_gate"}
+ACTIVE_ACTIVITY_EVENTS = {"run_started", "progress", "artifact_added", "issue_added", "quality_gate", "source_status"}
 STALE_RUN_MINUTES = 50
 PUSH_IDLE_MINUTES = 30
 PUSH_COOLDOWN_MINUTES = 30
@@ -49,6 +49,36 @@ AUTO_FAIL_IDLE_MINUTES = 50
 FAILED_RETRY_MINUTES = 10
 NON_TRADING_DAY_WEIGHT_FACTOR = 0.25
 NIGHT_SLOT_HOURS = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
+RESEARCH_SKILLS = {
+    "owl-close-reading",
+    "owl-deep-research",
+    "owl-financial-research",
+    "owl-gold-research",
+    "owl-hermes-ecosystem",
+    "owl-megacap-equity-research",
+    "owl-report",
+    "owl-research",
+    "owl-rss-daily-workflow",
+}
+CHART_REQUIREMENTS = {
+    "owl-financial-research": 3,
+    "owl-gold-research": 2,
+    "owl-megacap-equity-research": 2,
+}
+CHART_TABLE_LIMITS = {
+    "owl-financial-research": 6,
+    "owl-gold-research": 5,
+    "owl-megacap-equity-research": 6,
+}
+SOURCE_ALIASES = {
+    "x-twitter": ("x-twitter", "x/twitter", "twitter", "x.com"),
+    "reddit": ("reddit", "reddit.com"),
+    "v2ex": ("v2ex", "v2ex.com"),
+    "polymarket": ("polymarket", "gamma api", "clob api"),
+    "github": ("github", "github.com"),
+    "bailian": ("bailian", "百炼"),
+}
+LEGACY_SOURCE_BOOTSTRAP = {"x-twitter", "reddit", "v2ex", "polymarket"}
 
 
 def now() -> dt.datetime:
@@ -82,25 +112,6 @@ def parse_time(value: str | None) -> dt.datetime | None:
         return None
 
 
-def as_date_time(value: str | None) -> str | None:
-    parsed = parse_time(value)
-    return parsed.isoformat() if parsed else None
-
-
-def parse_every_hours(value: str | None) -> int | None:
-    if not value:
-        return None
-    if "每周" in value:
-        return 24 * 7
-    match = re.search(r"每\s*(\d+)\s*小时", value)
-    if match:
-        return int(match.group(1))
-    match = re.search(r"(\d+)\s*小时", value)
-    if match:
-        return int(match.group(1))
-    return None
-
-
 def due_at(task: dict[str, Any], base: dt.datetime | None = None) -> str:
     base = base or now()
     daily_at = task.get("schedule", {}).get("daily_at")
@@ -114,28 +125,6 @@ def due_at(task: dict[str, Any], base: dt.datetime | None = None) -> str:
     if every:
         return (base + dt.timedelta(hours=int(every))).isoformat()
     return (base + dt.timedelta(hours=8)).isoformat()
-
-
-def slugify(title: str) -> str:
-    known = [
-        ("金融市场", "finance-market-china-sectors"),
-        ("OpenClaw 生态", "openclaw-ecosystem-monitor"),
-        ("Code Agent", "code-agent-panorama"),
-        ("ClawHub", "clawhub-skill-scan"),
-        ("自学习", "openclaw-self-learning-skill"),
-        ("GitHub 关注", "github-watchlist-inspection"),
-        ("GitHub Trending", "github-trending-monitor"),
-        ("iOS", "ios-swift-hot-tech"),
-        ("RSS 技术趋势", "rss-tech-trends"),
-        ("Agent 架构", "agent-architecture-research"),
-        ("Reddit", "reddit-hot-discussions"),
-        ("时政", "politics-geopolitics-analysis"),
-    ]
-    for needle, slug in known:
-        if needle in title:
-            return slug
-    digest = hashlib.sha1(title.encode("utf-8")).hexdigest()[:8]
-    return "task-" + digest
 
 
 def json_out(payload: dict[str, Any], code: int = 0) -> None:
@@ -478,6 +467,91 @@ def run_events(run_id: str) -> list[dict[str, Any]]:
     return events
 
 
+def all_events() -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for path in sorted(RUNS_DIR.glob("*.jsonl")):
+        events.extend(read_events(path.stem))
+    return sorted(events, key=lambda event: event.get("ts") or "")
+
+
+def normalize_source_name(value: str) -> str:
+    normalized = value.strip().lower()
+    for source, aliases in SOURCE_ALIASES.items():
+        if normalized == source or any(alias in normalized for alias in aliases):
+            return source
+    return re.sub(r"[^a-z0-9.-]+", "-", normalized).strip("-") or "unknown"
+
+
+def source_health(source: str | None = None, lookback: int = 3) -> dict[str, Any]:
+    selected = normalize_source_name(source) if source else None
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for event in all_events():
+        candidates: list[tuple[str, str]] = []
+        if event.get("event") == "source_status" and event.get("source"):
+            candidates.append((str(event["source"]), str(event.get("status") or "unknown")))
+        elif event.get("event") == "issue_added":
+            if event.get("source") and event.get("source_status"):
+                candidates.append((str(event["source"]), str(event["source_status"])))
+            else:
+                note = str(event.get("note") or "").lower()
+                failure_clauses = [
+                    clause
+                    for clause in re.split(r";|。|；|\n|\.\s+", note)
+                    if re.search(
+                        r"login wall|timeout|timed out|unavailable|failed|no results|不可用|失败|超时|直连.*(?:失败|超时)",
+                        clause,
+                        re.IGNORECASE,
+                    )
+                ]
+                for clause in failure_clauses:
+                    for source_name, aliases in SOURCE_ALIASES.items():
+                        if source_name in LEGACY_SOURCE_BOOTSTRAP and any(alias in clause for alias in aliases):
+                            candidates.append((source_name, "unavailable"))
+        for raw_source, status in dict.fromkeys(candidates):
+            source_name = normalize_source_name(raw_source)
+            if selected and source_name != selected:
+                continue
+            normalized_event = {**event, "source": source_name, "status": status}
+            grouped.setdefault(source_name, []).append(normalized_event)
+    sources = []
+    for source_name, events in sorted(grouped.items()):
+        recent = events[-lookback:]
+        consecutive_failures = 0
+        for event in reversed(events):
+            if event.get("status") not in {"unavailable", "failed"}:
+                break
+            consecutive_failures += 1
+        circuit = "open" if consecutive_failures >= lookback else "closed"
+        sources.append(
+            {
+                "source": source_name,
+                "circuit": circuit,
+                "consecutive_failures": consecutive_failures,
+                "lookback": lookback,
+                "recent": [
+                    {
+                        "ts": event.get("ts"),
+                        "run_id": event.get("run_id"),
+                        "status": event.get("status"),
+                        "note": event.get("note"),
+                    }
+                    for event in recent
+                ],
+            }
+        )
+    if selected and not sources:
+        sources.append(
+            {
+                "source": selected,
+                "circuit": "unknown",
+                "consecutive_failures": 0,
+                "lookback": lookback,
+                "recent": [],
+            }
+        )
+    return {"ok": True, "source": selected, "lookback": lookback, "sources": sources}
+
+
 def registered_research_paths() -> set[str]:
     return {
         event.get("path")
@@ -553,160 +627,6 @@ def touch_daily_files(date: str | None = None) -> tuple[Path, Path, Path]:
     if not issues.exists():
         issues.write_text(f"# Owl 问题记录 | {date}\n\n> Generated by owl-task-service.\n", encoding="utf-8")
     return memory, outputs, issues
-
-
-def priority_from_heading(line: str) -> str | None:
-    match = re.search(r"###\s+(P[0-3])\s+任务", line)
-    return match.group(1) if match else None
-
-
-def extract_field(block: list[str], field: str) -> str | None:
-    pattern = re.compile(rf"^-\s+\*\*{re.escape(field)}[:：]?\*\*\s*:?\s*(.*)$")
-    values = []
-    for line in block:
-        match = pattern.match(line.strip())
-        if match:
-            values.append(match.group(1).strip())
-    return values[-1] if values else None
-
-
-def extract_bullets_after(block: list[str], heading: str) -> list[str]:
-    items: list[str] = []
-    capture = False
-    for line in block:
-        stripped = line.strip()
-        if stripped.startswith("- **") and heading in stripped:
-            capture = True
-            continue
-        if capture:
-            if stripped.startswith("- **"):
-                break
-            if stripped.startswith("- "):
-                items.append(stripped[2:].strip())
-    return items
-
-
-def parse_status(value: str | None) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "status": "ready",
-        "last_run": None,
-        "next_due": None,
-        "fail_count": 0,
-        "value_score": 3,
-        "skipped_cycles": 0,
-    }
-    if not value:
-        return result
-    for part in value.split("|"):
-        if "=" not in part:
-            continue
-        key, raw = [p.strip() for p in part.split("=", 1)]
-        if key in {"fail_count", "value_score", "skipped_cycles"}:
-            try:
-                result[key] = int(re.search(r"-?\d+", raw).group(0))  # type: ignore[union-attr]
-            except Exception:
-                result[key] = 0
-        elif key in {"last_run", "next_due"}:
-            result[key] = as_date_time(raw)
-        else:
-            result[key] = raw
-    return result
-
-
-def parse_queue(text: str) -> list[dict[str, Any]]:
-    tasks: list[dict[str, Any]] = []
-    current_priority = "P3"
-    title: str | None = None
-    block: list[str] = []
-
-    def finish(title_value: str | None, lines: list[str], priority: str) -> None:
-        if not title_value or not lines:
-            return
-        if not extract_field(lines, "Owner"):
-            return
-        status = parse_status(extract_field(lines, "状态"))
-        cycle = extract_field(lines, "周期")
-        every_hours = parse_every_hours(cycle)
-        desc = extract_field(lines, "描述")
-        task = {
-            "id": slugify(title_value),
-            "title": re.sub(r"^[^\w\u4e00-\u9fff]+", "", title_value).strip(),
-            "agent": extract_field(lines, "Owner") or "owl",
-            "priority": priority,
-            "weight": PRIORITY_WEIGHTS.get(priority, 5),
-            "schedule": {"every_hours": every_hours} if every_hours else {},
-            "night_window": True,
-            "description": desc or "",
-            "sources": extract_bullets_after(lines, "数据来源"),
-            "acceptance": [extract_field(lines, "验收重点") or ""],
-            "skills": infer_skills(title_value, lines),
-            "notes": [line.strip() for line in lines if "暂停原因" in line or "硬性约束" in line],
-            **status,
-        }
-        if task["status"] == "paused":
-            task["night_window"] = False
-        tasks.append(task)
-
-    for raw in text.splitlines():
-        line = raw.rstrip("\n")
-        priority = priority_from_heading(line)
-        if priority:
-            if title:
-                finish(title, block, current_priority)
-                title, block = None, []
-            current_priority = priority
-            continue
-        header = re.match(r"^\*\*(.+)\*\*$", line.strip())
-        if header:
-            if title:
-                finish(title, block, current_priority)
-            title, block = header.group(1).strip(), []
-            continue
-        if title and line.strip().startswith("- **Owner:**") and extract_field(block, "Owner") and extract_field(block, "状态"):
-            finish(title, block, current_priority)
-            title, block = "iOS / Swift / Apple 新热门技术调研", [line]
-            continue
-        if title:
-            block.append(line)
-    if title:
-        finish(title, block, current_priority)
-
-    by_id: dict[str, dict[str, Any]] = {}
-    for task in tasks:
-        by_id[task["id"]] = task
-    return list(by_id.values())
-
-
-def infer_skills(title: str, lines: list[str]) -> list[str]:
-    skills = ["owl-goal", "owl-close-reading", "owl-deep-research", "owl-research", "owl-acceptance", "owl-report"]
-    text = "\n".join([title] + lines)
-    if "金融" in text:
-        skills.insert(3, "owl-financial-research")
-    if "RSS" in text or "文章" in text or "讨论" in text:
-        if "owl-close-reading" not in skills:
-            skills.insert(1, "owl-close-reading")
-    return skills
-
-
-def cmd_migrate(args: argparse.Namespace) -> None:
-    source = Path(args.from_file)
-    if not source.exists():
-        json_out({"ok": False, "error": f"missing queue file: {source}"}, 1)
-    text = source.read_text(encoding="utf-8")
-    tasks = parse_queue(text)
-    data = {
-        "version": 1,
-        "migrated_at": iso(),
-        "source": str(source),
-        "force_skipped_cycles": FORCE_SKIPPED_CYCLES,
-        "tasks": tasks,
-    }
-    with locked():
-        if TASKS_FILE.exists() and not args.force:
-            json_out({"ok": False, "error": f"tasks file exists: {TASKS_FILE}", "task_count": len(read_json(TASKS_FILE, {}).get("tasks", []))}, 1)
-        save_tasks(data)
-    service_log("migrate_completed", source=str(source), task_count=len(tasks), tasks_file=str(TASKS_FILE))
-    json_out({"ok": True, "task_count": len(tasks), "tasks_file": str(TASKS_FILE), "task_ids": [task["id"] for task in tasks]})
 
 
 def is_due(task: dict[str, Any], ts: dt.datetime) -> bool:
@@ -955,6 +875,30 @@ def cmd_progress(args: argparse.Namespace) -> None:
     json_out({"ok": True, "run_id": args.run_id})
 
 
+def cmd_source_status(args: argparse.Namespace) -> None:
+    source = normalize_source_name(args.source)
+    with locked():
+        require_run(args.run_id)
+        event = {
+            "event": "source_status",
+            "run_id": args.run_id,
+            "source": source,
+            "status": args.status,
+            "note": args.note,
+        }
+        append_event(event)
+        service_log("source_status_recorded", **event)
+        health = source_health(source, args.lookback)
+    json_out({"ok": True, "run_id": args.run_id, "source": source, "status": args.status, "health": health})
+
+
+def cmd_source_health(args: argparse.Namespace) -> None:
+    with locked():
+        payload = source_health(args.source, args.lookback)
+        service_log("source_health_checked", source=args.source, lookback=args.lookback, payload=payload)
+    json_out(payload)
+
+
 def cmd_artifact(args: argparse.Namespace) -> None:
     with locked():
         require_run(args.run_id)
@@ -964,20 +908,175 @@ def cmd_artifact(args: argparse.Namespace) -> None:
     json_out({"ok": True, "run_id": args.run_id, "path": args.path, "delivery_repaired": repaired})
 
 
+def resolve_workspace_path(value: str) -> Path:
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = WORKSPACE / path
+    return path
+
+
+def latest_research_artifact(events: list[dict[str, Any]]) -> dict[str, Any] | None:
+    return next(
+        (
+            event
+            for event in reversed(events)
+            if event.get("event") == "artifact_added" and event.get("artifact_type") in {"research", "report"}
+        ),
+        None,
+    )
+
+
+def report_quality_gate(path: Path, profile: str) -> dict[str, Any]:
+    if not path.is_file():
+        return {"ok": False, "path": str(path), "profile": profile, "metrics": {}, "failures": ["file missing"]}
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(QUALITY_GATE_SCRIPT), str(path), "--profile", profile],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "ok": False,
+            "path": str(path),
+            "profile": profile,
+            "metrics": {},
+            "failures": ["quality gate timed out after 30 seconds"],
+            "exit_code": 124,
+        }
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        payload = {
+            "ok": False,
+            "path": str(path),
+            "profile": profile,
+            "metrics": {},
+            "failures": [f"quality gate output was not JSON: {completed.stderr.strip() or completed.stdout.strip()}"],
+        }
+    payload["exit_code"] = completed.returncode
+    return payload
+
+
+def chart_requirement(task: dict[str, Any]) -> int:
+    skills = set(task.get("skills") or [])
+    return max((minimum for skill, minimum in CHART_REQUIREMENTS.items() if skill in skills), default=0)
+
+
+def chart_table_limit(task: dict[str, Any]) -> int | None:
+    skills = set(task.get("skills") or [])
+    limits = [maximum for skill, maximum in CHART_TABLE_LIMITS.items() if skill in skills]
+    return min(limits) if limits else None
+
+
+def chart_quality_gate(path: Path, min_charts: int, max_tables: int | None = None) -> dict[str, Any]:
+    command = [
+        sys.executable,
+        str(CHART_GATE_SCRIPT),
+        str(path),
+        "--min-charts",
+        str(min_charts),
+        "--require-table-fallback",
+    ]
+    if max_tables is not None:
+        command.extend(["--max-tables", str(max_tables)])
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "metrics": {}, "failures": ["chart gate timed out after 15 seconds"], "exit_code": 124}
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        payload = {
+            "ok": False,
+            "metrics": {},
+            "failures": [f"chart gate output was not JSON: {completed.stderr.strip() or completed.stdout.strip()}"],
+        }
+    payload["exit_code"] = completed.returncode
+    return payload
+
+
+def cmd_quality_check(args: argparse.Namespace) -> None:
+    with locked():
+        events = require_run(args.run_id)
+        start = next(event for event in events if event.get("event") == "run_started")
+        task = task_by_id(load_tasks(), str(start.get("task_id"))) or {}
+        artifact = latest_research_artifact(events)
+        if not artifact:
+            result = {
+                "ok": False,
+                "path": None,
+                "profile": args.profile,
+                "metrics": {},
+                "failures": ["no research/report artifact registered"],
+            }
+        else:
+            artifact_path = resolve_workspace_path(str(artifact.get("path")))
+            result = report_quality_gate(artifact_path, args.profile)
+            required_charts = chart_requirement(task)
+            if required_charts:
+                max_tables = chart_table_limit(task)
+                chart_result = chart_quality_gate(artifact_path, required_charts, max_tables)
+                result.setdefault("metrics", {})["chart_gate"] = chart_result.get("metrics", {})
+                result["chart_requirement"] = required_charts
+                result["chart_table_limit"] = max_tables
+                if not chart_result.get("ok"):
+                    result["ok"] = False
+                    result.setdefault("failures", []).extend(
+                        f"chart: {failure}" for failure in chart_result.get("failures", [])
+                    )
+        append_event(
+            {
+                "event": "quality_gate",
+                "run_id": args.run_id,
+                "gate": "report-quality",
+                "status": "pass" if result.get("ok") else "fail",
+                "artifact": artifact.get("path") if artifact else None,
+                "profile": args.profile,
+                "metrics": result.get("metrics", {}),
+                "failures": result.get("failures", []),
+            }
+        )
+        service_log("report_quality_checked", run_id=args.run_id, artifact=artifact, result=result)
+    json_out({"ok": bool(result.get("ok")), "run_id": args.run_id, "result": result})
+
+
 def cmd_issue(args: argparse.Namespace) -> None:
     with locked():
         events = require_run(args.run_id)
         start = next(e for e in events if e.get("event") == "run_started")
         date = start["ts"][:10]
         _, _, issues = touch_daily_files(date)
-        append_event({"event": "issue_added", "run_id": args.run_id, "issue_type": args.type, "severity": args.severity, "note": args.note})
+        source = normalize_source_name(args.source) if args.source else None
+        append_event(
+            {
+                "event": "issue_added",
+                "run_id": args.run_id,
+                "issue_type": args.type,
+                "severity": args.severity,
+                "note": args.note,
+                "source": source,
+                "source_status": args.source_status,
+            }
+        )
         with issues.open("a", encoding="utf-8") as fh:
             fh.write(
                 f"\n## {now().strftime('%H:%M')} | {start.get('task_title')}\n\n"
                 f"- Type: {args.type}\n"
                 f"- Severity: {args.severity}\n"
                 f"- Run: `{args.run_id}`\n"
-                f"- Note: {args.note}\n"
+                + (f"- Source: `{source}` ({args.source_status or 'unspecified'})\n" if source else "")
+                + f"- Note: {args.note}\n"
             )
         service_log("issue_recorded", run_id=args.run_id, issue_type=args.type, severity=args.severity, note=args.note, issues_file=str(issues))
     json_out({"ok": True, "run_id": args.run_id})
@@ -1186,17 +1285,84 @@ def update_task_after_finish(run_id: str, status: str, value_score: int | None, 
     return task
 
 
+def task_requires_research_quality(task: dict[str, Any]) -> bool:
+    return bool(RESEARCH_SKILLS.intersection(set(task.get("skills") or [])))
+
+
+def quality_gate_state(events: list[dict[str, Any]], artifact: dict[str, Any] | None) -> tuple[bool, str]:
+    if not artifact:
+        return False, "no research/report artifact registered"
+    artifact_path = artifact.get("path")
+    artifact_index = max(index for index, event in enumerate(events) if event is artifact)
+    gates = [
+        event
+        for event in events[artifact_index + 1 :]
+        if event.get("event") == "quality_gate"
+        and event.get("gate") == "report-quality"
+        and event.get("artifact") == artifact_path
+    ]
+    if not gates:
+        return False, "no report-quality event after the latest artifact"
+    latest = gates[-1]
+    if latest.get("status") != "pass":
+        failures = latest.get("failures") or []
+        detail = "; ".join(str(item) for item in failures[:5]) or "quality gate failed"
+        return False, detail
+    return True, "report-quality pass"
+
+
 def cmd_complete(args: argparse.Namespace) -> None:
     with locked():
         events = require_run(args.run_id)
+        start = next(event for event in events if event.get("event") == "run_started")
+        data = load_tasks()
+        task_definition = task_by_id(data, start.get("task_id")) or {}
         blocking_issues = [
             event for event in events
             if event.get("event") == "issue_added" and event.get("severity") in {"needs-review", "error", "critical"}
         ]
-        final_status = "needs-review" if args.status == "pass" and blocking_issues else args.status
+        quality_ok = True
+        quality_reason = "not required"
+        if args.status == "pass" and task_requires_research_quality(task_definition):
+            quality_ok, quality_reason = quality_gate_state(events, latest_research_artifact(events))
+            if not quality_ok:
+                append_event(
+                    {
+                        "event": "quality_gate",
+                        "run_id": args.run_id,
+                        "gate": "completion-enforcement",
+                        "status": "fail",
+                        "reason": quality_reason,
+                    }
+                )
+                append_event(
+                    {
+                        "event": "issue_added",
+                        "run_id": args.run_id,
+                        "issue_type": "quality",
+                        "severity": "needs-review",
+                        "note": f"Pass rejected by task-service: {quality_reason}",
+                        "auto": True,
+                    }
+                )
+                _, _, issues_file = touch_daily_files(start["ts"][:10])
+                with issues_file.open("a", encoding="utf-8") as fh:
+                    fh.write(
+                        f"\n## {now().strftime('%H:%M')} | {start.get('task_title')}\n\n"
+                        "- Type: quality\n"
+                        "- Severity: needs-review\n"
+                        f"- Run: `{args.run_id}`\n"
+                        f"- Note: Pass rejected by task-service: {quality_reason}\n"
+                    )
+        final_status = "needs-review" if args.status == "pass" and (blocking_issues or not quality_ok) else args.status
         summary = args.summary
         if final_status != args.status:
-            summary = f"Auto-downgraded to needs-review due to {len(blocking_issues)} unresolved blocking issue(s). {summary}"
+            reasons = []
+            if blocking_issues:
+                reasons.append(f"{len(blocking_issues)} unresolved blocking issue(s)")
+            if not quality_ok:
+                reasons.append(f"report quality: {quality_reason}")
+            summary = f"Auto-downgraded to needs-review due to {', '.join(reasons)}. {summary}"
             append_event(
                 {
                     "event": "quality_gate",
@@ -1205,6 +1371,8 @@ def cmd_complete(args: argparse.Namespace) -> None:
                     "requested_status": args.status,
                     "final_status": final_status,
                     "blocking_issue_count": len(blocking_issues),
+                    "research_quality_ok": quality_ok,
+                    "research_quality_reason": quality_reason,
                 }
             )
         task = update_task_after_finish(args.run_id, final_status, args.value_score, summary)
@@ -1528,7 +1696,7 @@ def push_status_request(active: dict[str, Any], args: argparse.Namespace) -> dic
         f"3. If still working, immediately call progress --run-id {run_id} with current phase/tool/target/note.\n"
         f"4. If done, register artifact if any, then complete --run-id {run_id}.\n"
         f"5. If blocked or abandoned, call issue then fail --run-id {run_id}.\n"
-        "Do not start a new task. Do not edit QUEUE.md.\n"
+        "Do not start a new task or edit task definitions/runtime state directly.\n"
     )
     command = [
         args.openclaw_bin,
@@ -1690,11 +1858,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Owl task dispatch service")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    migrate = sub.add_parser("migrate")
-    migrate.add_argument("--from", dest="from_file", default=str(QUEUE_FILE))
-    migrate.add_argument("--force", action="store_true")
-    migrate.set_defaults(func=cmd_migrate)
-
     task_list = sub.add_parser("task-list")
     task_list.add_argument("--agent")
     task_list.add_argument("--priority", choices=["P0", "P1", "P2", "P3"])
@@ -1738,6 +1901,19 @@ def build_parser() -> argparse.ArgumentParser:
     progress.add_argument("--note", required=True)
     progress.set_defaults(func=cmd_progress)
 
+    source_status = sub.add_parser("source-status")
+    source_status.add_argument("--run-id", required=True)
+    source_status.add_argument("--source", required=True)
+    source_status.add_argument("--status", required=True, choices=["ok", "degraded", "unavailable", "failed"])
+    source_status.add_argument("--note", required=True)
+    source_status.add_argument("--lookback", type=int, default=3)
+    source_status.set_defaults(func=cmd_source_status)
+
+    source_health_cmd = sub.add_parser("source-health")
+    source_health_cmd.add_argument("--source")
+    source_health_cmd.add_argument("--lookback", type=int, default=3)
+    source_health_cmd.set_defaults(func=cmd_source_health)
+
     artifact = sub.add_parser("artifact")
     artifact.add_argument("--run-id", required=True)
     artifact.add_argument("--type", required=True)
@@ -1745,11 +1921,18 @@ def build_parser() -> argparse.ArgumentParser:
     artifact.add_argument("--note", default="")
     artifact.set_defaults(func=cmd_artifact)
 
+    quality_check = sub.add_parser("quality-check")
+    quality_check.add_argument("--run-id", required=True)
+    quality_check.add_argument("--profile", choices=["daily", "research"], default="research")
+    quality_check.set_defaults(func=cmd_quality_check)
+
     issue = sub.add_parser("issue")
     issue.add_argument("--run-id", required=True)
     issue.add_argument("--type", required=True)
     issue.add_argument("--severity", required=True)
     issue.add_argument("--note", required=True)
+    issue.add_argument("--source")
+    issue.add_argument("--source-status", choices=["degraded", "unavailable", "failed"])
     issue.set_defaults(func=cmd_issue)
 
     complete = sub.add_parser("complete")

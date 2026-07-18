@@ -7,8 +7,10 @@ This repository contains:
 - `AGENTS.md`, `SOUL.md`, `TOOLS.md`, `IDENTITY.md`, `HEARTBEAT.md`, `MEMORY.md`: sanitized Owl runtime guidance.
 - `skills/owl-*`: Owl-specific skills for task service operation, research, reporting, finance, charting, and task management.
 - `scripts/owl-task-service.py`: local CLI task dispatch service used by the `owl-task-service` skill.
+- `scripts/owl-report-quality-gate.py`: deterministic report and chart acceptance checks.
 - `scripts/owl-dispatch-precheck.sh` and `scripts/owl-watch-stale-precheck.sh`: lightweight command wrappers for cron-driven dispatch and stale-run handling.
 - `examples/tasks.example.json`: minimal sanitized task definition/state file.
+- `tests/`: standard-library regression tests for task lifecycle, report gates, and chart validation.
 
 Not included:
 
@@ -31,6 +33,16 @@ Cron or other schedulers should call the precheck wrappers, not edit task state 
 ```bash
 ./scripts/owl-dispatch-precheck.sh
 ./scripts/owl-watch-stale-precheck.sh
+```
+
+Each task should declare one primary domain skill. That skill owns the complete
+workflow and loads optional diagnostic helpers only when needed; avoid fixed,
+multi-skill chains in task definitions.
+
+Validate the exported service and quality gates with:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
 ## Privacy

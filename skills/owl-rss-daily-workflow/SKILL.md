@@ -1,7 +1,6 @@
 ---
 name: owl-rss-daily-workflow
 description: Owl RSS 每日精读工作流。用于每天 07:00 执行 RSS 扫描、Top 10 精选、文章精读、综合趋势研判、报告落盘和飞书投递。优先按 docs/rss-daily-workflow-migration.md 的单 Agent 顺序流程执行，不再创建 workboard 卡片链。
-tags: [owl, rss, daily-workflow, reading, feishu]
 ---
 
 # Owl RSS Daily Workflow
@@ -99,7 +98,7 @@ channel=feishu
 target=chat:<FEISHU_CHAT_ID>
 ```
 
-必须使用完整 `chat:oc_...` target，不得把占位符、裸 `oc_...` 或个人 open_id_placeholder 当作 receive_id。
+私有部署时必须替换为完整 `chat:oc_...` target，不得把裸 `oc_...` 或个人 open_id 当作 receive_id。
 
 如飞书工具不可用：
 

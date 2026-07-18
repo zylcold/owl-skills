@@ -7,7 +7,6 @@
 - Mode: cron-driven task service
 - Task source: `state/task-service/tasks.json`
 - Run events: `state/task-service/runs/YYYY-MM-DD.jsonl`
-- Queue file: `tasks/QUEUE.md` is read-only documentation
 - Skill: `skills/owl-task-service/SKILL.md`
 
 ## Cron Task Procedure
@@ -21,7 +20,7 @@ Each cron-triggered Owl turn must:
 5. Register Research files with `artifact`.
 6. Register errors or quality gaps with `issue`.
 7. Finish with `complete` or `fail`.
-8. Do not edit `tasks/QUEUE.md` or task state fields directly.
+8. Do not edit task definitions or runtime state directly.
 
 ## Inspection Commands
 

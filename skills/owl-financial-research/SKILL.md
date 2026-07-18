@@ -1,28 +1,17 @@
 ---
 name: owl-financial-research
 description: Owl 金融市场与中国行业调研技能。用于金融市场调研、A股/美股联动、行业专题、医药/消费/半导体/新能源跟踪、资金面/估值/催化/风险分析。要求结构化行情数据、行业框架、反证和置信度，禁止只收集新闻标题或给投资建议。
-tags: [owl, finance, market-research, china, sector-analysis, equity-research]
 ---
 
 # Owl Financial Research
 
 用于 Owl 的金融市场任务。目标是产出“可复盘的市场判断”，不是新闻汇总、荐股或交易建议。
 
-## Must Load
+## Standalone Contract
 
-金融任务按顺序加载：
+本 skill 是金融市场与中国行业任务的唯一主技能，自包含 Goal、历史查询、采集、分析、图表、报告和自检。不要额外加载通用研究链。
 
-1. `owl-goal`
-2. `owl-close-reading`
-3. `owl-deep-research`
-4. `owl-finance-db-query`
-5. `owl-financial-research`
-6. `owl-chart`
-7. `owl-research`
-8. `owl-acceptance`
-9. `owl-report`
-
-开始新金融调研前，必须先用 `owl-finance-db-query` 查询最近 1-3 次同类记录：
+开始新金融调研前，直接查询最近 1-3 次同类记录：
 
 ```bash
 python3 scripts/owl-finance-db.py query --table reports --q "金融市场" --limit 3
@@ -102,7 +91,7 @@ JSON 结构：
 
 ## Chart Requirements
 
-金融市场报告必须使用 `owl-chart` 生成至少 3 个 Obsidian ChartsView 图表，并保留表格 fallback；Mermaid 只作为兼容兜底：
+金融市场报告必须直接生成至少 3 个 Obsidian ChartsView 图表，并保留紧凑表格 fallback；Mermaid 只作为兼容兜底：
 
 1. **Cross-market moves:** A股 / 港股 / 美股 / 宏观资产或利率的涨跌或标准化走势。
 2. **China sector dashboard:** 医药、消费、半导体、新能源的相对表现、驱动分数或风险分数。
@@ -113,10 +102,19 @@ JSON 结构：
 完成报告后必须运行：
 
 ```bash
-python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<report>.md" --min-charts 3 --require-table-fallback
+python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<report>.md" --min-charts 3 --max-tables 6 --require-table-fallback
 ```
 
 图表校验失败时不得 `pass`；如果核心数据不足以画图，状态最多 `needs-review`，并在 issue 中说明缺口。
+
+### Visual-First Layout
+
+- 正文优先用 3-5 个图表表达走势、行业相对强弱、驱动归因和情景概率。
+- 每个图表后只保留用于核验的紧凑 fallback 表，最多 8 行；完整明细写入 Finance DB，不在正文重复铺表。
+- 全文普通 Markdown 表格原则上不超过 6 个；超过时合并为图表、列表或附录。
+- Thesis Ledger、Attribution、Sector Dashboard、Scenario Forecast 不得同时用多张宽表重复同一批数据。
+- 图表代码块必须是 ```` ```chartsview ````，不能写成 ```` ```yaml ```` 后自报 ChartsView。
+- 自检中的 chart 数量必须来自 `owl-chart-check.py` JSON 输出，不得人工勾选。
 
 ## Runtime Budget And Checkpoints
 
@@ -161,7 +159,10 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 - Secondary: 财经媒体、券商/研究机构文章、新闻聚合。
 - Sentiment: 社区、X/Reddit/雪球评论，只能作为情绪辅助。
 
+每个核心行情和事件还必须保留具体外部 URL、来源发布日期、抓取时间、市场时区、盘中/收盘状态和单位。报告至少包含 3 个外部 URL、2 个独立域名，其中至少 1 个 Structured/Primary 来源；媒体首页、搜索结果页和内部 Finance DB 不能替代外部原始证据。
+
 若无法获得 Structured 或 Primary 数据，不得给 `high` 置信度；如果核心结论只依赖行情推断，状态应为 `needs-review`。
+同一标的价格、涨跌幅或成交数据出现冲突时，必须同时列出口径、时间戳和采用值；未解释冲突不得通过 quality-check。
 
 ### 3. China Sector Lens
 

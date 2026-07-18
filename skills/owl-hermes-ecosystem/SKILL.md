@@ -1,7 +1,6 @@
 ---
 name: owl-hermes-ecosystem
 description: Owl Hermes 生态追踪技能。用于独立跟踪 Hermes Agent 的 release、skills/workshop、自学习、memory、MCP/tooling、社区采用和与 OpenClaw/Codex/Claude Code 的差异。
-tags: [owl, hermes, agent, ecosystem, research]
 ---
 
 # Owl Hermes Ecosystem

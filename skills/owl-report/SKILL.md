@@ -1,7 +1,6 @@
 ---
 name: owl-report
-description: Owl 夜间报告技能。研究和队列任务完成后使用，用于生成可读、可复盘、可归档的 Research、memory、outputs、issues 和晨报素材，避免流水账和浅层摘要。
-tags: [owl, report, memory, timeline, obsidian]
+description: Owl 独立报告技能。用于晨报、运行审计、跨任务汇总或用户明确要求重排报告时；常规研究报告由各主技能直接生成，任务记录由 task-service 写入。
 ---
 
 # Owl Report
@@ -10,18 +9,7 @@ tags: [owl, report, memory, timeline, obsidian]
 
 ## When To Use
 
-每个 QUEUE 任务在 `owl-acceptance` 后必须使用本 skill。
-
-顺序：
-
-1. `owl-goal`
-2. `owl-close-reading`
-3. `owl-deep-research`
-4. `owl-research`
-5. `owl-acceptance`
-6. `owl-report`
-
-非研究类任务也应使用本 skill 写 memory / outputs / issues。
+仅用于独立晨报、运行审计、跨任务综合或既有报告重排。常规任务不加载本 skill；Research 由主技能生成，memory / outputs / issues 由 task-service 写入。
 
 ## Report Principles
 
@@ -29,7 +17,7 @@ tags: [owl, report, memory, timeline, obsidian]
 - 先增量，后背景。
 - 先问题，后流水账。
 - 报告必须能被白天 5 分钟扫完。
-- 不把执行正文写回 `QUEUE.md`。
+- 不创建独立 Markdown 任务状态。
 - 不让晨报脚本替 Owl 整理混乱日志；Owl 执行时就要写好结构化时间轴。
 - 正文以分析为主，不为展示双链而插入双链；跨笔记 `[[wikilink]]` 只允许出现在文末 `来源与关联`。
 - 正文引用证据使用稳定编号 `[S1]`、`[S2]`；外部网页链接和内部 Research 双链统一在文末解析。
@@ -157,8 +145,8 @@ tags: [owl/research]
 
 ## Sources
 
-- [S1] <来源、日期、关键事实、外部 URL>
-- [S2] <来源、日期、关键事实、外部 URL>
+- [S1] <来源、发布日期、抓取时间、关键事实、外部 URL>
+- [S2] <来源、发布日期、抓取时间、关键事实、外部 URL>
 
 ## 来源与关联
 
@@ -175,6 +163,9 @@ tags: [owl/research]
 - `Delta From Previous Run` 必须说明新增、降温、升级或不变。
 - `Risks And Gaps` 必须列出工具失败、数据源不足或时间不确定。
 - `Sources` 写具体来源，不写泛泛的“网络搜索”。
+- 每份 Research 至少保留 3 个具体外部 URL、2 个独立域名；日报的 `[Sx]` 定义同时包含外部证据 URL 和对应 Research wikilink。
+- 外部 URL 必须指向实际读取的页面/API/issue/release/post，不允许只写网站首页或搜索结果页。
+- 来源日期晚于报告日期、关键指标口径冲突未解释、旧材料冒充最新信号时不得通过质量门。
 - 摘要必须能在不展开正文时说明“结论、为什么重要、风险、下一步”，不能只是目录复述。
 - `Delta From Previous Run` 正文使用“上一期”和来源编号引用；上一期报告的双链只放在文末。
 
@@ -238,7 +229,7 @@ tags: [owl/research]
 - 工具链失败导致覆盖不足
 - 需要 10 分钟重试或 `needs-retry`
 - `empty-ok`、timeout、runner error
-- Research / memory / outputs / QUEUE 任一写入失败
+- Research / memory / outputs / task-service state 任一写入失败
 - 数据源时间不确定但影响结论
 
 Issue 条目格式：
@@ -323,7 +314,7 @@ bash ~/.openclaw/agents/owl/workspace/scripts/owl-morning-report.sh
 发送调研日报前必须运行内容质量门：
 
 ```bash
-python3 scripts/owl-report-quality-gate.py "<report-path>"
+python3 scripts/owl-report-quality-gate.py "<report-path>" --profile daily
 ```
 
 只有返回 `ok=true` 才能投递。质量门只验证研究内容，不负责生成或重写报告；失败后必须由 Owl 继续阅读源报告并修订。运行审计不跑该质量门。
@@ -336,5 +327,5 @@ python3 scripts/owl-report-quality-gate.py "<report-path>"
 - 只有工具调用，没有结论。
 - 只有结论，没有证据。
 - 把 Research 正文复制进 memory。
-- 把执行历史写进 QUEUE。
+- 另建 Markdown 执行状态并与 task-service 重复。
 - outputs 只有文件路径，没有工具和访问目标。

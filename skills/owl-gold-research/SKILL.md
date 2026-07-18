@@ -1,23 +1,15 @@
 ---
 name: owl-gold-research
 description: Owl 黄金走势持续跟踪技能。用于分析国际与中国黄金行情、驱动因素和未来三天可回测预测，并同步写入金融研究数据库。
-tags: [owl, finance, gold, commodities, forecast, xauusd]
 ---
 
 # Owl Gold Research
 
 目标是持续形成可回测的黄金研究判断，不是新闻汇总、点位喊单或投资建议。
 
-## Required Sequence
+## Standalone Contract
 
-1. `owl-goal`
-2. `owl-close-reading`
-3. `owl-deep-research`
-4. `owl-finance-db-query`
-5. `owl-gold-research`
-6. `owl-chart`
-7. `owl-acceptance`
-8. `owl-report`
+本 skill 是黄金任务的唯一主技能，自包含目标、历史查询、数据采集、逻辑链、图表、预测、报告和自检。不要额外加载通用研究链。
 
 ## Safety
 
@@ -92,15 +84,15 @@ Fact/Data -> Driver change -> Transmission mechanism -> Gold reaction -> Counter
 
 ## Chart Requirements
 
-黄金报告必须使用 `owl-chart`，至少包含 2 个图表：
+黄金报告必须直接生成至少 2 个 ChartsView 图表：
 
 1. 最近 5 个交易时段的 XAU/USD、COMEX 或中国金价与 DXY/利率的标准化走势或对比。
 2. 三日 Base/Bull/Bear 情景占比，或利率、美元、资金流、避险、实物需求五类驱动权重。
 
-每个图表必须有 takeaway、ChartsView chart、数据表 fallback、来源编号、时间戳、单位和缺口说明；Mermaid 只作兼容兜底。完成后运行：
+每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、单位和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 5 个，其余明细写入 Finance DB 或附录。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
 
 ```bash
-python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/gold-market-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --require-table-fallback
+python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/gold-market-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --max-tables 5 --require-table-fallback
 ```
 
 图表校验失败时不得 `pass`。
@@ -156,7 +148,7 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/gold
 12. Acceptance Self-Check
 13. 来源与关联
 
-正文必须遵循 `owl-report` 的“证据链 → 反证 → 意义 → 判断 → 预测”合同。跨笔记双链只放文末。
+正文必须形成“证据链 → 反证 → 意义 → 判断 → 预测”闭环。跨笔记双链只放文末。
 
 ## Finance DB
 

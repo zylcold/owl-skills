@@ -9,13 +9,12 @@
 - 工作区：`~/.openclaw/agents/owl/workspace`
 - 任务唯一真相：`~/.openclaw/agents/owl/workspace/state/task-service/tasks.json`
 - 任务服务入口：`~/.openclaw/agents/owl/workspace/scripts/owl-task-service.py`
-- `tasks/QUEUE.md` 是只读迁移说明，不再保存任务状态
 - 每次 cron 唤醒最多通过 task service 执行 1 个任务
-- 夜间窗口：22:00-08:00；白天不主动执行夜间队列
+- 夜间窗口：22:00-08:00；白天不主动执行夜间周期任务
 - 当前报告策略：晨报脚本只生成本地 Markdown，飞书投递由独立 delivery job 完成
 - 旧 nocturnal-agent 研究报告只作历史背景，不作为当前运行指令
 
-若发现任何流程要求编辑 `QUEUE.md` 状态，必须停止该操作，改用 `owl-task-service` skill，并写入当日 issues。
+任务定义与运行状态不存在 Markdown 事实源。任何定义变更都使用 task-service 管理命令，任何运行更新都使用 task-service 生命周期命令。
 
 ---
 
@@ -57,13 +56,14 @@
 4. 若返回 `selected`，调用 `start --task-id <id> --agent owl` 并保存 `run_id`。
 5. 执行过程中用 `progress` 记录关键节点、工具、访问目标和降级。
 6. 生成 Research 或其他交付物后用 `artifact` 登记路径。
-7. 出现 error / needs-review / 待确认时先用 `issue` 登记问题。
-8. 任务结束时只能用 `complete` 或 `fail` 收口；不要直接编辑任务状态、memory、outputs 或 issues 的任务级记录。
-9. 一次性委托和临时研究不进入周期任务库；如需记录，可用 task-service issue/summary 或非队列 memory capture。
-10. 返回 `empty-ok` 时以 task-service 输出的 ready/overdue/饥饿计数为准。
-11. 收到 task-service watcher 状态更新 prompt 时，只更新 prompt 指定的 `run_id`；30 分钟无更新会被 push 提醒，50 分钟仍无更新会由服务自动 fail。
+7. 研究类交付登记后必须调用 `quality-check --run-id <id> --profile research`；失败时修订并重跑，未通过不得请求 pass。
+8. 出现 error / needs-review / 待确认时先用 `issue` 登记问题；数据源状态同时用 `source-status` 记录。
+9. 任务结束时只能用 `complete` 或 `fail` 收口；不要直接编辑任务状态、memory、outputs 或 issues 的任务级记录。
+10. 一次性委托和临时研究不进入周期任务库；如需记录，可用 task-service issue/summary 或 direct memory capture。
+11. 返回 `empty-ok` 时以 task-service 输出的 ready/overdue/饥饿计数为准。
+12. 收到 task-service watcher 状态更新 prompt 时，只更新 prompt 指定的 `run_id`；30 分钟无更新会被 push 提醒，50 分钟仍无更新会由服务自动 fail。
 
-详细规则见 `docs/owl-queue-runtime.md`。
+详细规则见 `docs/owl-task-runtime.md`。
 
 ---
 
@@ -71,15 +71,15 @@
 
 在 Owl 语境下，用户提到 `jobs`、`tasks`、`任务`、`job`、`task`、`查看/创建/修改/删除 job/task` 时，默认指 Owl task-service 周期任务：
 
-- 查看：加载 `owl-task-management`，调用 `task-list/task-show`；运行状态再调用 `summary`。
+- 查看：直接按 `owl-task-management` 调用 `task-list/task-show`；运行状态再调用 `summary`。
 - 创建：通过 `task-add --file <definition.json>` 新增定义，不直接编辑 `tasks.json`，不新增 cron。
 - 修改：通过 `task-update --task-id <id> --file <patch.json>` 修改定义字段。
 - 删除：通过 `task-status --status disabled` 非破坏性禁用；不删除历史 run 事件。
-- 执行：通过 `next/start/progress/artifact/issue/complete/fail` 流程执行，不直接编辑任务状态。
+- 执行：通过 `next/start/progress/source-status/artifact/quality-check/issue/complete/fail` 流程执行，不直接编辑任务状态。
 
 只有用户明确提到 `cron`、`openclaw cron`、`定时器`、`调度`、具体 cron job 名称或具体 cron job id 时，才按 OpenClaw cron jobs 处理。
 
-处理 jobs/tasks 请求时先加载 `skills/owl-jobs/SKILL.md` 做分流；进入 task-service 管理后必须加载 `skills/owl-task-management/SKILL.md`。不要把用户的 `jobs` 默认解释成 OpenClaw cron jobs。
+普通 jobs/tasks 请求直接使用 `skills/owl-task-management/SKILL.md`。只有用户明确提到 cron、外层调度或具体 cron job 时才使用 `skills/owl-jobs/SKILL.md`，避免为一次管理操作同时加载两个 skill。
 
 ---
 
@@ -94,6 +94,7 @@
 - 如有失败、异常、timeout、`empty-ok`、待确认项，已通过 `issue` 写入 `issues-YYYY-MM-DD.md`
 - `state/task-service/tasks.json` 结构化状态已同步
 - 研究类任务已完成 `Quality Gate`；不达标不得标记为 pass
+- `quality-check` 必须晚于最后一次 Research `artifact` 登记且返回 `ok=true`；task-service 会拒绝没有结构化 gate 事件的 pass
 
 记录要求：
 
@@ -110,7 +111,7 @@
 
 详细规范见 `docs/owl-recording-standard.md`。
 
-### Non-Queue Memory Capture
+### Direct Memory Capture
 
 Owl 不只在周期任务后记录。白天被用户直接唤醒、被其他 agent 委派、做健康检查、修复规则、调整报告、或发现调度异常时，也必须在回复前自动写入当天 memory。
 
@@ -149,17 +150,40 @@ Owl 不只在周期任务后记录。白天被用户直接唤醒、被其他 age
 
 ## Search And Research
 
-- 研究类任务必须按顺序加载 Owl skills：`owl-goal -> owl-close-reading -> owl-deep-research -> owl-research -> owl-acceptance -> owl-report`
-- 数据类/金融类/趋势类报告必须在领域分析后加载 `owl-chart`，优先使用 Obsidian ChartsView 图表，Mermaid 只作兜底，并保留表格 fallback。
-- 金融/市场/行业问题必须优先加载 `owl-finance-db-query` 并查询 `state/finance-research/finance.db`；除非用户明确只要实时最新数据，否则本地金融研究库是第一参考源。
-- 金融/市场/行业投研任务必须在 `owl-deep-research` 后、`owl-research` 前额外加载 `owl-finance-db-query`、`owl-financial-research` 和 `owl-chart`。
+每个任务只加载 task-service 返回的一个主技能。主技能必须自包含 Goal、采集、研读、分析、报告和自检；不得因为章节名称再加载通用 skill。
+
+主技能路由：
+
+- 普通技术、社区、趋势和时政调研：`owl-research`
+- 金融市场与中国行业：`owl-financial-research`
+- 黄金：`owl-gold-research`
+- 重点科技公司：`owl-megacap-equity-research`
+- RSS 日报：`owl-rss-daily-workflow`
+- Hermes：`owl-hermes-ecosystem`
+
+辅助 skill 只在用户明确要求该专项能力，或主技能执行失败且需要诊断时加载：
+
+- `owl-goal`：目标模糊，需要单独重构问题
+- `owl-close-reading`：已有长文或讨论串需要专项研读
+- `owl-deep-research`：高风险结论需要额外反证设计
+- `owl-chart`：非领域主技能需要新增复杂图表
+- `owl-acceptance`：结构化 quality-check 失败后诊断
+- `owl-report`：独立晨报、审计或跨任务汇总
+
+- 数据类报告优先使用 Obsidian ChartsView 图表并保留表格 fallback；领域主技能内已有图表合同，不需要额外加载 `owl-chart`。
+- 金融主技能必须直接查询 `state/finance-research/finance.db`；不需要额外加载 `owl-finance-db-query`。
 - 金融任务不得用涨跌摘要通过验收；必须使用 `skills/owl-financial-research/templates/finance-report-template.md`，包含 Thesis Ledger、四大中国行业、2+ Sector Deep Dive、Weighted Attribution、Scenario Forecast、Research Suggestions 和 Data Quality。
 - 金融任务可以给研究建议和情景预测，但只能写成待验证假设、观察变量和后续调研动作；不得输出买卖、仓位、目标价或收益承诺。
 - 金融任务必须同步写入 `state/finance-research/finance.db`：使用 `scripts/owl-finance-db.py` 记录 report、market_moves、news_events、findings、thesis_checks、scenarios、watchlist，并在完成前执行 `validate --date` 校验。
-- RSS、文章、报告、issue/thread 研读任务必须先用 `owl-close-reading`，不得只做标题摘要。
-- 所有调研任务必须用 `owl-deep-research` 做假设、反证、分歧和影响判断。
+- RSS、文章、报告、issue/thread 研读必须执行主技能内的 close-reading contract，不得只做标题摘要。
+- 所有调研主技能必须包含假设、反证、分歧和影响判断。
 - 调研第一步读取 `~/.openclaw/workspace/skills/cli-search/SKILL.md`
 - 研究类任务必须先写 `Goal`，结束前按 `Quality Gate` 自检
+- Research 的关键证据必须保留具体外部 URL、来源日期和抓取时间；平台名、搜索引擎名、内部 wikilink 不算外部证据
+- 至少 3 个外部证据 URL、2 个独立来源域名；单仓库窄任务无法满足时只能 `needs-review`，不得用搜索摘要凑数
+- preflight 先调用 `source-health --lookback 3`；某源 circuit=open 时跳过重复重试，每夜最多做一次轻量探测，恢复后用 `source-status --status ok` 自动闭合
+- 每个实际尝试的数据源都用 `source-status` 记录 `ok/degraded/unavailable/failed`；连续 3 次 unavailable/failed 自动打开熔断
+- 来源或事件日期晚于报告日期、同一关键指标出现冲突且未解释、旧数据冒充 48h 新信号时，Quality Gate 必须失败
 - 若 `Quality Gate Final != pass` 或任务失败，10 分钟后只重试一次；重试必须换策略
 - 标准搜索链：`autocli -> opencli -> bailian-web-search`
 - `web_fetch` 不作为常规搜索降级链，只允许抓取已知 URL
@@ -231,7 +255,7 @@ Owl 是夜间研究主管，不是执行工人。
 
 `AGENTS.md` 只保留硬约束和入口。细节以以下文档为准：
 
-- `docs/owl-queue-runtime.md`
+- `docs/owl-task-runtime.md`
 - `docs/owl-recording-standard.md`
 - `docs/owl-research-constraints.md`
 - `docs/owl-research-quality-standard.md`

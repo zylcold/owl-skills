@@ -1,162 +1,161 @@
 # 金融市场与中国重点行业调研 - YYYY-MM-DD
 
 > 数据截至: YYYY-MM-DD HH:mm Asia/Shanghai
-> 声明: 本报告仅作研究和复盘用途，不构成投资建议；不提供买卖点、仓位建议或收益承诺。
+> 声明: 仅作研究和复盘，不构成投资建议；不提供买卖点、仓位或收益承诺。
 
 ## Executive View
 
-- Verdict:
-- What changed vs prior run:
-- Prior thesis check:
-- Confidence:
-- Data quality:
+- **判断:** 一句话说明市场主线，不复述涨跌列表。
+- **相对上一轮:** confirmed / weakened / reversed / unchanged。
+- **最强驱动 / 主要反证:** 各 1-2 条。
+- **未来 1-3 个交易日:** base 情景、验证信号、失效条件。
+- **置信度 / 数据质量:** high / medium / low；ok / degraded。
 
-## Thesis Ledger
+## 1. Cross-Market Dashboard
 
-| Prior Thesis | New Evidence | Status | Why It Changed | Next Check |
-|--------------|--------------|--------|----------------|------------|
+**Takeaway:** 先写 A/HK/US 与宏观资产的相对强弱及主要分化。
+
+```chartsview
+type: Column
+data:
+  - market: "上证指数"
+    move: 0
+  - market: "恒生指数"
+    move: 0
+  - market: "S&P 500"
+    move: 0
+  - market: "SOX"
+    move: 0
+options:
+  xField: "market"
+  yField: "move"
+  label:
+    position: "middle"
+```
+
+| 市场/资产 | 日期与状态 | 涨跌/变化 | 成交/资金 | 核心来源 |
+|---|---|---:|---:|---|
+| A股 |  |  |  | [S1] |
+| 港股 |  |  |  | [S2] |
+| 美股 |  |  |  | [S3] |
+| 汇率/利率/商品 |  |  |  | [S4] |
+
+说明：
+
+- 哪些变化是市场 beta，哪些是中国或行业特异信号。
+- 交易日、时区、盘中/收盘、币种和数据缺口。
+
+## 2. China Sector Dashboard
+
+**Takeaway:** 写清医药、消费、半导体、新能源谁在升温、谁在反转，以及原因。
+
+```chartsview
+type: Bar
+data:
+  - sector: "医药"
+    score: 0
+  - sector: "消费"
+    score: 0
+  - sector: "半导体"
+    score: 0
+  - sector: "新能源"
+    score: 0
+options:
+  xField: "score"
+  yField: "sector"
+  label:
+    position: "right"
+```
+
+| 行业 | 状态 | 核心变量 | 证据与反证 | 置信度/下次验证 |
+|---|---|---|---|---|
+| 医药 |  |  | [S] / [S] |  |
+| 消费 |  |  | [S] / [S] |  |
+| 半导体 |  |  | [S] / [S] |  |
+| 新能源 |  |  | [S] / [S] |  |
+
+### Sector Deep Dive A
+
+- **Chain Map:** 上游 → 中游 → 下游 → 价格/需求/政策。
+- **Liquidity / Macro:**
+- **Industry Fundamentals:**
+- **Market Structure:**
+- **Bull / Base / Bear:** 概率、触发、失效条件。
+
+### Sector Deep Dive B
+
+- **Chain Map:** 上游 → 中游 → 下游 → 价格/需求/政策。
+- **Liquidity / Macro:**
+- **Industry Fundamentals:**
+- **Market Structure:**
+- **Bull / Base / Bear:** 概率、触发、失效条件。
+
+## 3. Thesis Ledger
+
+| 上期判断 | 本期新证据 | 状态 | 改变原因 | 下一验证 |
+|---|---|---|---|---|
 |  |  | confirmed / weakened / reversed / unchanged / needs-data |  |  |
 
-## Data Pack
+## 4. Attribution And Scenario
 
-### Index / Cross-Market
+**Takeaway:** 写清哪些因素真正解释了行情，权重代表解释力而不是交易评分。
 
-| Market | Instrument | Move | Volume / Flow | Source Type | Note |
-|--------|------------|------|---------------|-------------|------|
-| A-share | 上证 / 深证 / 创业板 / 科创50 |  |  | structured |  |
-| HK | 恒指 / 恒科 / 重点中概映射 |  |  | structured |  |
-| US | S&P 500 / Nasdaq / Dow / SOX or SMH |  |  | structured |  |
-| Macro | USD/CNY / oil / gold / rates |  |  | structured/secondary |  |
+```chartsview
+type: Pie
+data:
+  - driver: "政策/监管"
+    weight: 25
+  - driver: "盈利/基本面"
+    weight: 25
+  - driver: "流动性/资金"
+    weight: 25
+  - driver: "海外/宏观"
+    weight: 25
+options:
+  angleField: "weight"
+  colorField: "driver"
+  radius: 0.85
+```
 
-### Leading / Lagging Themes
+| 驱动 | 权重 | Fact/Data | 传导机制 | 反证/替代解释 | Falsifier |
+|---|---:|---|---|---|---|
+|  | 1-5 | [S] |  |  |  |
 
-| Theme | Move | Evidence | Source Type | Initial Read |
-|-------|------|----------|-------------|--------------|
-
-## China Sector Dashboard
-
-| Sector | State | Key Variable | Evidence | Counter Evidence | Confidence | Next Validation |
-|--------|-------|--------------|----------|------------------|------------|-----------------|
-| 医药 |  | 政策 / 创新药 / CXO / 器械 / 港股 Biotech |  |  |  |  |
-| 消费 |  | 社零 / CPI / 白酒 / 食品饮料 / 电商 / 居民预期 |  |  |  |  |
-| 半导体 |  | 设备 / 材料 / 晶圆 / 存储 / 封装 / 出口管制 / AI算力 |  |  |  |  |
-| 新能源 |  | 光伏 / 锂电 / 储能 / 整车 / 价格链 / 产能出清 |  |  |  |  |
-
-## Sector Deep Dives
-
-### Sector 1
-
-#### Chain Map
-
-- Upstream:
-- Midstream:
-- Downstream:
-- Key price / policy / demand variable:
-
-#### Three-Layer Analysis
-
-- Liquidity / Macro:
-- Industry Fundamentals:
-- Market Structure:
-
-#### Bull / Base / Bear
-
-| Case | Probability | Evidence | Trigger | Falsifier |
-|------|-------------|----------|---------|-----------|
-| Bull |  |  |  |  |
+| 情景 | 概率 | 触发条件 | 预期路径 | 风险/验证 |
+|---|---:|---|---|---|
 | Base |  |  |  |  |
+| Bull |  |  |  |  |
 | Bear |  |  |  |  |
 
-### Sector 2
+## 5. Judgment, Forecast And Watchlist
 
-#### Chain Map
+- **判断:** 事实与推断分开写，说明意义和置信度。
+- **未来 1-3 个交易日预测:** 方向/区间、逻辑链、失效条件。
+- **Research Suggestions:** 只给待验证假设、数据补采和专题研究建议。
+- **Watchlist:** 变量、触发阈值、预期含义、关联 thesis。
 
-- Upstream:
-- Midstream:
-- Downstream:
-- Key price / policy / demand variable:
+## 6. Data Quality And Finance DB
 
-#### Three-Layer Analysis
+- Market data: ok / degraded / failed；缺口与影响。
+- News / policy: ok / degraded / failed；缺口与影响。
+- Flows / volume: ok / degraded / failed；缺口与影响。
+- Finance DB: report / market_moves / news_events / findings / thesis_checks / scenarios / watchlist 数量。
+- Validation: `python3 scripts/owl-finance-db.py validate --date YYYY-MM-DD` 结果。
+- Chart gate: `owl-chart-check --min-charts 3 --max-tables 6 --require-table-fallback` 结果。
 
-- Liquidity / Macro:
-- Industry Fundamentals:
-- Market Structure:
+## 7. Acceptance Self-Check
 
-#### Bull / Base / Bear
+- [ ] 3+ valid `chartsview` blocks; no chart-like `yaml` fences.
+- [ ] Markdown tables <= 6 and each chart has a compact fallback.
+- [ ] Four China sectors and two deep dives completed.
+- [ ] 5+ weighted attributions with counter evidence.
+- [ ] Thesis Ledger and previous forecast review completed.
+- [ ] Base/Bull/Bear and falsifiable watchlist completed.
+- [ ] Finance DB imported and validated.
+- [ ] task-service quality-check returned `ok=true`.
 
-| Case | Probability | Evidence | Trigger | Falsifier |
-|------|-------------|----------|---------|-----------|
-| Bull |  |  |  |  |
-| Base |  |  |  |  |
-| Bear |  |  |  |  |
+## 来源与关联
 
-## Attribution Matrix With Evidence Weight
-
-| Claim | Weight | Fact/Data | Market Reaction | Mechanism | Counter Evidence | Alternative Explanation | Falsifier | Confidence |
-|-------|--------|-----------|-----------------|-----------|------------------|-------------------------|-----------|------------|
-|  | 1-5 |  |  |  |  |  |  | high / medium / low |
-
-## A股 / 港股 / 美股联动
-
-| Link | Evidence | Mechanism | Strength | What Would Change It |
-|------|----------|-----------|----------|----------------------|
-| US -> A |  |  | strong / medium / weak |  |
-| A -> HK |  |  | strong / medium / weak |  |
-| HK -> A |  |  | strong / medium / weak |  |
-| Macro -> China sectors |  |  | strong / medium / weak |  |
-
-## Scenario Forecast
-
-| Scenario | Probability | Trigger | Expected Market Path | Key Risks | Validation |
-|----------|-------------|---------|----------------------|-----------|------------|
-| Base |  |  |  |  |  |
-| Bull |  |  |  |  |  |
-| Bear |  |  |  |  |  |
-
-## Research Suggestions
-
-- Next data to verify:
-- Sectors worth deeper follow-up:
-- Signals to ignore unless confirmed:
-- Possible follow-up task:
-
-## Watchlist For Next 24-48h
-
-| Variable | Trigger | Expected Meaning | Related Thesis | Next Action |
-|----------|---------|------------------|----------------|-------------|
-|  |  |  |  |  |
-
-## Data Quality
-
-| Area | Status | Source Type | Gap | Impact |
-|------|--------|-------------|-----|--------|
-| Market data | ok / degraded / failed |  |  |  |
-| News / policy | ok / degraded / failed |  |  |  |
-| Flows / volume | ok / degraded / failed |  |  |  |
-| Macro / commodities | ok / degraded / failed |  |  |  |
-
-## Finance DB Update
-
-| Item | Count / Status | Note |
-|------|----------------|------|
-| report |  | `python3 scripts/owl-finance-db.py add-report ...` or `import-json` |
-| market_moves |  | required > 0 |
-| news_events |  | required > 0; if unavailable, record data-gap event |
-| findings |  | required >= 5 |
-| thesis_checks |  | required >= 1 |
-| scenarios |  | required >= 3 |
-| watchlist |  | required >= 1 |
-| validation_check |  | `python3 scripts/owl-finance-db.py validate --date YYYY-MM-DD` |
-
-## Acceptance Self-Check
-
-- Structured data present:
-- Four China sectors covered:
-- Two sector deep dives:
-- Thesis Ledger completed:
-- 5+ weighted attributions:
-- Scenario forecast with probabilities:
-- Research suggestions are non-trading actions:
-- Finance DB updated and summary checked:
-- Final status: pass / needs-review / fail
-- value_score:
+- [S1] <specific external URL> - source date / captured time / metric
+- [S2] <specific external URL> - source date / captured time / metric
+- Previous: [[previous-report]]

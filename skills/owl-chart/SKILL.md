@@ -1,7 +1,6 @@
 ---
 name: owl-chart
 description: Owl charting skill for data-heavy research reports. Use when a report contains market data, finance data, time series, rankings, sector dashboards, scenario weights, or any numeric comparison that would be clearer as a chart. Supports Obsidian Charts View plugin code blocks, Mermaid fallback, and table fallback.
-tags: [owl, chart, chartsview, mermaid, visualization, finance, data-report]
 ---
 
 # Owl Chart
@@ -10,21 +9,12 @@ Use this skill to make data-heavy Owl reports easier to scan. Charts must clarif
 
 ## When To Use
 
-Load `owl-chart` for:
+Use this standalone skill only when a non-domain report needs complex chart design or an existing chart fails validation:
 
 - Financial market, gold, equity, macro, sector, RSS metric, GitHub trending, dashboard, or benchmark reports.
 - Any report with 3+ comparable numeric values, a time series, a scenario split, a ranking, or a driver/attribution weight matrix.
 
-Recommended order for research tasks:
-
-1. `owl-goal`
-2. `owl-close-reading`
-3. `owl-deep-research`
-4. Domain skill, e.g. `owl-financial-research`
-5. `owl-chart`
-6. `owl-research`
-7. `owl-acceptance`
-8. `owl-report`
+Finance, gold, and megacap primary skills already contain their chart contract and call the checker directly. Do not load this skill in addition to those primary skills unless the checker fails and the chart syntax needs diagnosis.
 
 ## Chart Contract
 

@@ -1,7 +1,6 @@
 ---
 name: owl-finance-db-query
 description: Owl 金融研究库查询技能。用于回答任何金融、市场、A股/港股/美股、行业、个股、宏观联动、行情原因、历史回顾、研究复盘问题。必须优先查询本地 Finance Research Database，再决定是否需要实时数据或新调研。
-tags: [owl, finance, database, market-research, retrieval, sqlite]
 ---
 
 # Owl Finance DB Query
