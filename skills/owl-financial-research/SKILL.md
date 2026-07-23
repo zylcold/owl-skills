@@ -17,9 +17,10 @@ description: Owl 金融市场与中国行业调研技能。用于金融市场调
 python3 scripts/owl-finance-db.py query --table reports --q "金融市场" --limit 3
 python3 scripts/owl-finance-db.py query --table findings --q "半导体" --limit 10
 python3 scripts/owl-finance-db.py query --table watchlist --limit 10
+python3 scripts/owl-finance-db.py query --table alerts --limit 20
 ```
 
-报告中的 `Thesis Ledger` 和 `Watchlist` 必须引用这些历史记录；如果库内没有足够历史，写明 `Finance DB history: insufficient`。
+报告中的 `Thesis Ledger`、`Watchlist` 和 `Financial Alert Radar` 必须引用这些历史记录；如果库内没有足够历史，写明 `Finance DB history: insufficient`。
 
 ## Finance Research Database
 
@@ -27,7 +28,7 @@ python3 scripts/owl-finance-db.py query --table watchlist --limit 10
 
 - CLI: `python3 scripts/owl-finance-db.py`
 - DB: `state/finance-research/finance.db`
-- 目标：把每日行情、相关新闻/事件、发现/归因、thesis 复盘、情景预测、watchlist 放在同一日期下，方便后续复盘和趋势分析。
+- 目标：把每日行情、相关新闻/事件、发现/归因、thesis 复盘、情景预测、预警和 watchlist 放在同一日期下，方便后续复盘和趋势分析。
 
 最小写入要求：
 
@@ -38,7 +39,8 @@ python3 scripts/owl-finance-db.py query --table watchlist --limit 10
 5. `add-thesis`: 写入 Thesis Ledger。
 6. `add-scenario`: 写入 base / bull / bear 情景。
 7. `add-watch`: 写入下一轮要验证的观察变量。
-8. `validate --date YYYY-MM-DD`: 完成后检查数据库质量门，确认记录已落库且满足最小结构。
+8. `alerts`: 固定记录资金流、财政/货币政策、财报窗口、黑天鹅、技术极值五类预警。
+9. `validate --date YYYY-MM-DD --report-path <path>`: 按当前报告检查数据库质量门，不能借用同日其他报告的数据。
 
 推荐方式：先生成一个临时 JSON，再一次性导入：
 
@@ -66,7 +68,28 @@ JSON 结构：
   "findings": [],
   "thesis_checks": [],
   "scenarios": [],
-  "watchlist": []
+  "watchlist": [],
+  "alerts": []
+}
+```
+
+`alerts` 每项使用固定字段：
+
+```json
+{
+  "category": "capital_flow",
+  "scope": "A-share / sector / symbol",
+  "status": "active | watch | clear",
+  "severity": "critical | high | medium | low | none",
+  "signal": "observed signal and direction",
+  "threshold": "predefined measurable threshold",
+  "observed_value": "value, unit, window",
+  "evidence": "source id and as-of timestamp",
+  "source_url": "https://...",
+  "potential_impact": "transmission chain, not a trade call",
+  "invalidation": "measurable condition that clears the alert",
+  "next_check": "time and data to recheck",
+  "expires_at": "ISO timestamp or null"
 }
 ```
 
@@ -78,6 +101,7 @@ JSON 结构：
 - 没有 `news_events`，且没有记录“新闻/政策数据缺口”。
 - 没有 `scenarios` 或少于 3 条。
 - 没有 `watchlist`。
+- `alerts` 少于 5 条、缺少任一固定类别，或预警没有阈值、截至时间、证据、影响、失效条件和下一检查时间。
 - Research Markdown 与 DB 中的核心结论不一致。
 
 ## Safety
@@ -97,7 +121,7 @@ JSON 结构：
 2. **China sector dashboard:** 医药、消费、半导体、新能源的相对表现、驱动分数或风险分数。
 3. **Attribution / scenario:** Top drivers 权重，或 Base/Bull/Bear 情景占比。
 
-图表必须放在对应分析章节附近，不要只放到文末。每个图表前写一句 takeaway，图表后写数据表、来源编号、时间戳、单位和数据缺口。
+图表必须放在对应分析章节附近，不要只放到文末。每个图表前写一句 takeaway，图表后写数据表、来源编号、时间戳、单位和数据缺口。ChartsView 只能使用官方静态 schema：大小写正确的 `type: Column|Bar|Line|Pie|Radar`、记录数组 `data`、字段映射 `options`；禁止 `x/y`、`x-axis/series`、`labels/datasets` 等伪格式。
 
 完成报告后必须运行：
 
@@ -124,7 +148,8 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 - 2-8 分钟：完成结构化行情、关键新闻/政策和四行业证据采集；随后调用 `progress --phase collect`。
 - 8-12 分钟：完成归因、反证、情景和报告；随后调用 `progress --phase analyze`。
 - 最晚第 12 分钟：停止新增搜索，优先完成报告、数据库 bundle、验收和 task-service 收口。
-- 最晚第 15 分钟：必须调用 `artifact`，然后 `complete` 或 `fail`。任何情况下都不得把 active run 留给 cron 超时或 stale watcher 收口。
+- 第 12-14 分钟：先直接运行 report、chart、alert、Finance DB 四个本地预检并立即修订；全部通过后才登记 artifact。
+- 最晚第 15 分钟：必须调用一次 task-service `quality-check`，然后 `complete` 或 `fail`。任何情况下都不得把 active run 留给 cron 超时或 stale watcher 收口。
 - 执行期间至少每 5 分钟记录一次 progress；单个外部命令不得无界等待。
 
 若数据不完整，保留现有证据并以 `needs-review` 收口，不要用额外搜索换取形式上的完整。
@@ -164,7 +189,40 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 若无法获得 Structured 或 Primary 数据，不得给 `high` 置信度；如果核心结论只依赖行情推断，状态应为 `needs-review`。
 同一标的价格、涨跌幅或成交数据出现冲突时，必须同时列出口径、时间戳和采用值；未解释冲突不得通过 quality-check。
 
-### 3. China Sector Lens
+### 3. Financial Alert Radar
+
+每轮必须检查并写出五类预警，即使结论是 `clear` 也要给出核验依据：
+
+| Category | 必查信号 | 最低证据 |
+|---|---|---|
+| `capital_flow` | A/H 成交与净流、ETF/行业资金、融资或可比流动性代理；大额单日/连续流出入 | 结构化流量或成交数据 + 截至时间 |
+| `fiscal_policy` | 财政支出、专项债、税费/补贴、央行与监管政策变化 | 政府、央行、监管或可靠一手文件 |
+| `earnings_window` | 未来 7 天重点指数权重、行业龙头和关注公司的财报/业绩预告 | 公司 IR/交易所日历；无事件也写检查范围 |
+| `black_swan` | 地缘升级、流动性事故、信用/银行风险、交易中断、突发监管 | 至少一个 Primary/可靠媒体证据和交叉验证 |
+| `technical_extreme` | RSI14、Stochastic、布林偏离、20/60 日分位等超买超卖代理 | 明确窗口、数值、阈值、计算时点和数据源 |
+
+报告固定使用以下结构，状态只允许 `active / watch / clear`，级别只允许 `critical / high / medium / low / none`：
+
+```md
+## Financial Alert Radar
+
+| Category | Status | Severity | Signal / Threshold | Evidence As Of | Potential Impact | Invalidation / Next Check |
+|---|---|---|---|---|---|---|
+```
+
+规则：
+
+- 预警只表示“需要优先验证”，不等于交易信号。
+- 每行必须有可测阈值、来源编号/URL、数据截至时间、影响链、失效条件和下一检查时间。
+- `clear` 不能写“无”；必须写检查了什么、截至何时、什么阈值会改变状态。
+- 无法核验任一类别时状态最多 `needs-review`，不得用缺失数据得出“无风险”。
+- 报告生成后运行 `python3 scripts/owl-finance-alert-check.py <report>`；失败不得 `pass`。
+- `critical`: 已确认、可能造成市场功能/流动性或重大估值冲击且需要下一轮立即复核；`high`: 明确阈值突破并有两类证据；`medium`: 单一可靠信号进入观察；`low`: 尚未突破但接近阈值；`none`: 已核验且无触发。
+- 资金与技术阈值必须在观察前定义，优先使用历史分位、z-score、RSI/Stoch 等可复算口径；不能看到结果后临时选择阈值。
+- 超买/超卖只代表状态极端，不自动推出反转；必须结合成交/资金、事件和基本面写反证。
+- 任一 `active + high/critical` 预警必须调用 task-service `issue --type finance-alert --severity needs-review`，note 包含 category、scope、observed/threshold、source 和 next_check；报告完整时仍可 pass，但晨报必须可见该 issue。
+
+### 4. China Sector Lens
 
 中国优先关注四个领域：
 
@@ -181,7 +239,7 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 - 至少 2 个领域做 Deep Dive，包含行业链、盈利驱动、政策/价格变量和 24-48h 验证项。
 - 若当天无明显变化，也要说明“无变化”的证据，不能省略。
 
-### 4. Attribution
+### 5. Attribution
 
 每个主要结论必须分层：
 
@@ -204,7 +262,7 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 - 两个独立媒体/社区来源交叉；或
 - 明确标为 low confidence。
 
-### 5. Thesis Ledger
+### 6. Thesis Ledger
 
 每轮必须维护一个 Thesis Ledger，追踪上一轮判断是否被验证：
 
@@ -223,7 +281,7 @@ Status 只允许：
 - `unchanged`: 无足够新证据。
 - `needs-data`: 数据不足，不能判断。
 
-### 6. Three-Layer Analysis
+### 7. Three-Layer Analysis
 
 每个重要行业结论必须经过三层分析：
 
@@ -233,7 +291,7 @@ Status 只允许：
 
 如果只能解释价格反应，不能解释行业基本面，结论最多 `medium` 置信度。
 
-### 7. Industry Research, Not News Collection
+### 8. Industry Research, Not News Collection
 
 行业专题必须输出：
 
@@ -256,7 +314,7 @@ Status 只允许：
 |----------|------|------|----------------|
 ```
 
-### 8. Report Output
+### 9. Report Output
 
 Research 文件必须包含：
 
@@ -284,6 +342,8 @@ Research 文件必须包含：
 至少 2 个领域，每个包含 Chain Map / Profit Driver / Policy Or Price Variable / Key Companies / Counter Evidence。
 
 ## A股 / 美股 / 港股联动
+
+## Financial Alert Radar
 
 ## Scenario Forecast
 
@@ -313,6 +373,7 @@ Research 文件必须包含：
 - thesis_checks:
 - scenarios:
 - watchlist:
+- alerts:
 ```
 
 ## Acceptance Rules
@@ -329,6 +390,7 @@ Research 文件必须包含：
 - 没有 Thesis Ledger 或没有说明上一轮判断是否被确认/反转。
 - Attribution 少于 5 条，或没有 Weight / Alternative explanation / Falsifier。
 - Watchlist 没有触发条件，无法在下一轮复盘。
+- 缺少 Financial Alert Radar，五类预警不全，或任一行缺少可测阈值、截至时间、来源、影响、失效条件和下一检查时间。
 - 没有 Scenario Forecast，或预测没有概率、触发条件和验证指标。
 - 没有 Research Suggestions，或建议写成买卖/仓位/收益承诺。
 - 没有写入 Finance Research Database，或数据库 summary 不满足最小写入要求。
@@ -344,7 +406,7 @@ python3 scripts/owl-finance-db.py import-json \
   --validate
 ```
 
-bundle 必须包含 `date`、`run_id`、`report`，以及 `market_moves`、`news_events`、`findings`、`thesis_checks`、`scenarios`、`watchlist` 六个数组。导入前会检查核心最小数量；校验失败不会清空上一份完整记录。导入后读取返回的 `validation.status`：
+bundle 必须包含 `date`、`run_id`、`report`，以及 `market_moves`、`news_events`、`findings`、`thesis_checks`、`scenarios`、`watchlist`、`alerts` 七个数组。`alerts` 必须覆盖五类固定预警。导入前会检查核心最小数量；校验失败不会清空上一份完整记录。导入后读取返回的 `validation.status`：
 
 - `pass`：登记报告 artifact，再以 `pass` 完成。
 - `needs-review`：登记 artifact 和 issue，再以 `needs-review` 完成。

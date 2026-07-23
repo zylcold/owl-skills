@@ -323,6 +323,12 @@ class TaskServiceTests(unittest.TestCase):
         )
         self.assertIsNone(self.service.chart_table_limit({"skills": ["owl-research"]}))
 
+    def test_finance_alert_gate_uses_finance_primary_skills(self):
+        for skill in ["owl-financial-research", "owl-gold-research", "owl-megacap-equity-research"]:
+            with self.subTest(skill=skill):
+                self.assertTrue(self.service.finance_alert_required({"skills": [skill]}))
+        self.assertFalse(self.service.finance_alert_required({"skills": ["owl-research"]}))
+
     def test_source_health_opens_after_three_consecutive_failures(self):
         self.write_events(
             "2026-06-20",

@@ -17,6 +17,7 @@ description: Owl 金融研究库查询技能。用于回答任何金融、市场
 - 医药、消费、半导体、新能源等中国重点行业。
 - “为什么涨/跌”“某天发生了什么”“行情和新闻原因”“后续怎么看”。
 - 历史复盘、趋势变化、上一轮判断验证、watchlist 回顾。
+- 金融预警回顾：重大资金流、财政/货币政策、财报窗口、黑天鹅和超买超卖信号。
 - 用户没有明确要求实时最新数据，但问题可以从已有研究库回答。
 
 ## Database
@@ -31,6 +32,7 @@ description: Owl 金融研究库查询技能。用于回答任何金融、市场
   - `thesis_checks`: 上一轮 thesis 复盘。
   - `scenarios`: base / bull / bear 情景预测。
   - `watchlist`: 下一轮观察变量、触发条件、验证动作。
+  - `alerts`: 预警类别、状态、严重度、阈值、证据、影响、失效和下一检查时间。
 
 ## Query Workflow
 
@@ -61,6 +63,9 @@ python3 scripts/owl-finance-db.py query --table findings --date YYYY-MM-DD --q "
 python3 scripts/owl-finance-db.py query --table news_events --date YYYY-MM-DD --sector "半导体"
 python3 scripts/owl-finance-db.py query --table scenarios --date YYYY-MM-DD
 python3 scripts/owl-finance-db.py query --table watchlist --date YYYY-MM-DD
+python3 scripts/owl-finance-db.py query --table alerts --date YYYY-MM-DD
+python3 scripts/owl-finance-db.py query --table alerts --status active --limit 20
+python3 scripts/owl-finance-db.py query --table alerts --severity high --limit 20
 ```
 
 跨日期查询：
@@ -77,8 +82,8 @@ python3 scripts/owl-finance-db.py query --table market_moves --q "中芯国际" 
 
 - 使用了 Finance DB。
 - 查询日期或范围。
-- 命中的表：reports / market_moves / news_events / findings / thesis_checks / scenarios / watchlist。
-- 数据质量：如果库中 news/scenario/watchlist 缺失，要明确说明。
+- 命中的表：reports / market_moves / news_events / findings / thesis_checks / scenarios / watchlist / alerts。
+- 数据质量：如果库中 news/scenario/watchlist/alerts 缺失，要明确说明。
 - 是否需要补充实时数据。
 
 推荐结构：

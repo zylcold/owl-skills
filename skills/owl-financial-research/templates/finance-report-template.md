@@ -33,6 +33,8 @@ options:
     position: "middle"
 ```
 
+> Source: [S1]-[S4], captured YYYY-MM-DD HH:mm Asia/Shanghai; unit: percent unless noted.
+
 | 市场/资产 | 日期与状态 | 涨跌/变化 | 成交/资金 | 核心来源 |
 |---|---|---:|---:|---|
 | A股 |  |  |  | [S1] |
@@ -66,6 +68,8 @@ options:
   label:
     position: "right"
 ```
+
+> Source: [S5]-[S8], captured YYYY-MM-DD HH:mm Asia/Shanghai; score definition must be stated.
 
 | 行业 | 状态 | 核心变量 | 证据与反证 | 置信度/下次验证 |
 |---|---|---|---|---|
@@ -117,6 +121,8 @@ options:
   radius: 0.85
 ```
 
+> Source: [S9]-[S12], captured YYYY-MM-DD HH:mm Asia/Shanghai; weights are explanatory, not trading scores.
+
 | 驱动 | 权重 | Fact/Data | 传导机制 | 反证/替代解释 | Falsifier |
 |---|---:|---|---|---|---|
 |  | 1-5 | [S] |  |  |  |
@@ -134,16 +140,29 @@ options:
 - **Research Suggestions:** 只给待验证假设、数据补采和专题研究建议。
 - **Watchlist:** 变量、触发阈值、预期含义、关联 thesis。
 
-## 6. Data Quality And Finance DB
+## 6. Financial Alert Radar
+
+| Category | Status | Severity | Signal / Threshold | Evidence As Of | Potential Impact | Invalidation / Next Check |
+|---|---|---|---|---|---|---|
+| Capital Flow | active / watch / clear | critical / high / medium / low / none | 可测资金流/成交阈值 | YYYY-MM-DD HH:mm [S] | 资金如何传导到市场/行业 | 失效阈值；下次检查时间 |
+| Fiscal Policy |  |  | 财政/货币/监管变化阈值 | YYYY-MM-DD [S] | 政策到盈利/估值链 |  |
+| Earnings Window |  |  | 未来 7 天财报/业绩事件 | YYYY-MM-DD [S] | 预期差与行业映射 |  |
+| Black Swan |  |  | 地缘/信用/流动性尾部阈值 | YYYY-MM-DD HH:mm [S] | 跨资产与行业冲击 |  |
+| Technical Extreme |  |  | RSI14 / Stoch / 布林 / 分位阈值 | YYYY-MM-DD HH:mm [S] | 均值回归或拥挤风险 |  |
+
+> `clear` 也必须写检查依据和状态改变阈值；预警不构成交易信号。
+
+## 7. Data Quality And Finance DB
 
 - Market data: ok / degraded / failed；缺口与影响。
 - News / policy: ok / degraded / failed；缺口与影响。
 - Flows / volume: ok / degraded / failed；缺口与影响。
-- Finance DB: report / market_moves / news_events / findings / thesis_checks / scenarios / watchlist 数量。
-- Validation: `python3 scripts/owl-finance-db.py validate --date YYYY-MM-DD` 结果。
+- Finance DB: report / market_moves / news_events / findings / thesis_checks / scenarios / watchlist / alerts 数量。
+- Validation: `python3 scripts/owl-finance-db.py validate --date YYYY-MM-DD --report-path <report>` 结果。
 - Chart gate: `owl-chart-check --min-charts 3 --max-tables 6 --require-table-fallback` 结果。
+- Alert gate: `python3 scripts/owl-finance-alert-check.py <report>` 结果。
 
-## 7. Acceptance Self-Check
+## 8. Acceptance Self-Check
 
 - [ ] 3+ valid `chartsview` blocks; no chart-like `yaml` fences.
 - [ ] Markdown tables <= 6 and each chart has a compact fallback.
@@ -151,6 +170,7 @@ options:
 - [ ] 5+ weighted attributions with counter evidence.
 - [ ] Thesis Ledger and previous forecast review completed.
 - [ ] Base/Bull/Bear and falsifiable watchlist completed.
+- [ ] Five-category Financial Alert Radar passed; every row has threshold, evidence as-of, impact, invalidation and next check.
 - [ ] Finance DB imported and validated.
 - [ ] task-service quality-check returned `ok=true`.
 

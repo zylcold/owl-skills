@@ -55,8 +55,8 @@
 3. 调用 `python3 scripts/owl-task-service.py next --agent owl` 获取任务。
 4. 若返回 `selected`，调用 `start --task-id <id> --agent owl` 并保存 `run_id`。
 5. 执行过程中用 `progress` 记录关键节点、工具、访问目标和降级。
-6. 生成 Research 或其他交付物后用 `artifact` 登记路径。
-7. 研究类交付登记后必须调用 `quality-check --run-id <id> --profile research`；失败时修订并重跑，未通过不得请求 pass。
+6. 生成 Research 后先直接运行 `scripts/owl-report-quality-gate.py --profile research` 做本地预检；金融类同时直接运行 chart checker、finance alert checker 和按 report path 的 Finance DB validate。预检失败先在当前 turn 修订，不登记 artifact，不制造重复 quality gate 事件。
+7. 本地预检通过后用 `artifact` 登记路径，再调用一次 `quality-check --run-id <id> --profile research`；若仍失败立即在当前 turn 修订并重跑。10 分钟是最大修复窗口，不是等待时间；时间不足则明确 `needs-review/fail` 收口，不能留下 active run。
 8. 出现 error / needs-review / 待确认时先用 `issue` 登记问题；数据源状态同时用 `source-status` 记录。
 9. 任务结束时只能用 `complete` 或 `fail` 收口；不要直接编辑任务状态、memory、outputs 或 issues 的任务级记录。
 10. 一次性委托和临时研究不进入周期任务库；如需记录，可用 task-service issue/summary 或 direct memory capture。
@@ -170,7 +170,9 @@ Owl 不只在周期任务后记录。白天被用户直接唤醒、被其他 age
 - `owl-acceptance`：结构化 quality-check 失败后诊断
 - `owl-report`：独立晨报、审计或跨任务汇总
 
-- 数据类报告优先使用 Obsidian ChartsView 图表并保留表格 fallback；领域主技能内已有图表合同，不需要额外加载 `owl-chart`。
+- 数据类报告优先使用 Obsidian ChartsView 图表并保留表格 fallback；ChartsView 必须使用可渲染的 `type + data + options` schema，并以 checker 的 `valid_charts` 为准，不能只数 fence。领域主技能内已有图表合同，不需要额外加载 `owl-chart`。
+- 金融、黄金、重点科技公司报告必须输出五类 Financial Alert Radar（资金流、财政/政策、财报窗口、黑天鹅、技术极值），通过 alert checker 并写入 Finance DB；预警只用于研究优先级，不是交易建议。
+- `active` 且 `high/critical` 的金融预警必须同时通过 task-service `issue` 登记，晨报从 Finance DB 展示；夜间不绕过 delivery policy 单独外发。
 - 金融主技能必须直接查询 `state/finance-research/finance.db`；不需要额外加载 `owl-finance-db-query`。
 - 金融任务不得用涨跌摘要通过验收；必须使用 `skills/owl-financial-research/templates/finance-report-template.md`，包含 Thesis Ledger、四大中国行业、2+ Sector Deep Dive、Weighted Attribution、Scenario Forecast、Research Suggestions 和 Data Quality。
 - 金融任务可以给研究建议和情景预测，但只能写成待验证假设、观察变量和后续调研动作；不得输出买卖、仓位、目标价或收益承诺。

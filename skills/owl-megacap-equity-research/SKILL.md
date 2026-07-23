@@ -31,6 +31,7 @@ python3 scripts/owl-finance-db.py query --table market_moves --q "AAPL" --limit 
 python3 scripts/owl-finance-db.py query --table market_moves --q "NVDA" --limit 10
 python3 scripts/owl-finance-db.py query --table market_moves --q "GOOGL" --limit 10
 python3 scripts/owl-finance-db.py query --table scenarios --q "科技公司" --limit 12
+python3 scripts/owl-finance-db.py query --table alerts --limit 20
 ```
 
 有历史预测时必须逐公司回测；初次运行写 `Megacap forecast baseline: initial run`。
@@ -144,7 +145,7 @@ Fact/Data -> Earnings/Cash-flow or risk mechanism -> Relative valuation/position
 1. 四家公司最近 5 个交易日相对各自基准的表现对比，或标准化价格走势。
 2. 公司事件/驱动权重，或未来三交易日 Base/Bull/Bear 情景占比。
 
-每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、币种/市场状态和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 6 个，四家公司明细优先写入 Finance DB。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
+每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、币种/市场状态和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 6 个，四家公司明细优先写入 Finance DB。ChartsView 必须使用官方 `type + data + options` 静态 schema，禁止 `labels/datasets`、`x-axis/series` 等 Chart.js/自造格式。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
 
 ```bash
 python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/megacap-equities-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --max-tables 6 --require-table-fallback
@@ -152,11 +153,25 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/mega
 
 图表校验失败时不得 `pass`。
 
+## Financial Alert Radar
+
+每轮必须检查五类预警并运行 `python3 scripts/owl-finance-alert-check.py <report>`：
+
+- `capital_flow`: 个股/ETF 大额成交、机构持仓或资金流代理、相对基准成交异常。
+- `fiscal_policy`: 美国/中国财政、税收、补贴、出口管制、反垄断与监管变化。
+- `earnings_window`: 未来 7 天四家公司及关键同业/供应链财报、指引和投资者活动，日期以 IR/交易所为准。
+- `black_swan`: 地缘、供应链中断、监管禁令、会计/信用、云服务或交易中断。
+- `technical_extreme`: 每家公司至少检查 RSI14、Stochastic、布林偏离或 20/60 日分位，记录最极端者和阈值。
+
+固定表头：`Category | Status | Severity | Signal / Threshold | Evidence As Of | Potential Impact | Invalidation / Next Check`。状态只允许 `active/watch/clear`；每行必须有来源、截至时间、影响链和下次验证。预警不等于买卖信号。
+
+任一 `active + high/critical` 预警必须额外调用 task-service `issue --type finance-alert --severity needs-review`，写清公司/市场、threshold、source 和 next_check，供晨报展示。
+
 ## Output
 
 文件：`Obsidian/Work/Research/megacap-equities-3day-forecast-YYYY-MM-DD.md`
 
-结构：Executive View、Previous Forecast Review、Timestamped Market Data、Charts And Company Dashboards、News/Event Matrix、Logic Chains、Cross-Company Synthesis、Base/Bull/Bear、Three-Session Forecast、Risks/Data Gaps、Finance DB Update、Acceptance Self-Check、来源与关联。
+结构：Executive View、Previous Forecast Review、Timestamped Market Data、Charts And Company Dashboards、News/Event Matrix、Logic Chains、Cross-Company Synthesis、Base/Bull/Bear、Three-Session Forecast、Financial Alert Radar、Risks/Data Gaps、Finance DB Update、Acceptance Self-Check、来源与关联。
 
 正文形成证据链、反证、意义、判断和预测闭环；双链只放文末。
 
@@ -179,6 +194,9 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-megacap-YYYY-MM-DD
 - `thesis_checks` 逐公司回测上一轮；首轮写 initial baseline。
 - `scenarios` 至少记录总体 base/bull/bear，并在 finding/watchlist 中保留公司级路径。
 - `watchlist` 包含四家公司三个交易日的验证变量。
+- `alerts` 覆盖资金流、财政/政策、财报窗口、黑天鹅、技术极值五类并关联相关公司/市场。
+
+每条 alert JSON 使用：`category, scope, status, severity, signal, threshold, observed_value, evidence, source_url, potential_impact, invalidation, next_check, expires_at`。状态只允许 `active/watch/clear`，严重度只允许 `critical/high/medium/low/none`。技术极值必须给窗口和可复算数值，不能把超买/超卖直接写成反转结论。
 - 导入后按标题、代码和 run_id 回查，不能借用其他金融任务数据通过日期级 validate。
 
 ## Runtime
@@ -186,7 +204,7 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-megacap-YYYY-MM-DD
 - 0-2 分钟：历史查询、日期与市场状态。
 - 2-8 分钟：结构化行情、公司公告和高质量资讯。
 - 8-12 分钟：逻辑链、回测、预测和报告。
-- 第 12 分钟停止新增搜索；第 15 分钟前 DB、artifact、complete/fail 收口。
+- 第 12 分钟停止新增搜索；第 12-14 分钟直接运行 report、chart、alert、Finance DB 四个本地预检并立即修订，通过后才登记 artifact；第 15 分钟前一次 task-service quality-check 后 complete/fail 收口。
 - 至少每 5 分钟 task-service progress。
 
 ## Acceptance
@@ -201,4 +219,5 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-megacap-YYYY-MM-DD
 - 无统计依据却给精确目标价、区间或伪精确概率。
 - 新闻只复述标题，没有业务机制与市场反应。
 - 未写入并回查 Finance DB。
+- Financial Alert Radar 缺类、缺量化阈值/截至时间/来源，或 alert checker 未通过。
 - 包含交易建议、仓位、杠杆或收益承诺。

@@ -55,6 +55,20 @@ options:
 
 Use static YAML data for Owl reports. Use DataviewJS only for vault metadata dashboards, not for market research facts.
 
+Charts View is based on Ant Design Plots and its code-block contract is exact:
+
+- `type` is case-sensitive and must be a supported component name such as `Column`, `Bar`, `Line`, `Pie`, or `Radar`.
+- `data` is a list of records. Every record must contain the fields referenced by `options`.
+- `options` maps fields with `xField/yField`, `angleField/colorField`, and optional `seriesField`.
+- Titles and takeaways belong in Markdown outside the block, not as invented top-level chart keys.
+
+Never emit these incompatible shapes:
+
+- `type: line` with `x-axis` and `series`.
+- Chart.js-style `labels` and `datasets`.
+- Ad-hoc `x`, `y`, `colors`, `indicators`, or `takeaway` top-level keys.
+- A block that merely looks plausible but has not passed `owl-chart-check.py`.
+
 Mermaid is allowed as a compatibility fallback. A table fallback is always required.
 
 ## Preferred Chart Types
@@ -191,3 +205,5 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/<rep
 ```
 
 If chart validation fails but the report is otherwise complete, status must be `needs-review` and the issue must explain why charts could not be produced.
+
+The checker validates renderable schema, not only fence counts. Its `metrics.valid_charts` must meet the threshold; `metrics.charts` alone is not evidence of success.

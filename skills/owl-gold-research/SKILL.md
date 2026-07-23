@@ -37,6 +37,7 @@ python3 scripts/owl-finance-db.py query --table market_moves --q "XAU" --limit 1
 python3 scripts/owl-finance-db.py query --table findings --q "黄金" --limit 15
 python3 scripts/owl-finance-db.py query --table scenarios --q "黄金" --limit 12
 python3 scripts/owl-finance-db.py query --table watchlist --q "黄金" --limit 12
+python3 scripts/owl-finance-db.py query --table alerts --q "gold" --limit 20
 ```
 
 若没有历史记录，写明 `Gold forecast baseline: initial run`。有历史记录时，必须先回测上一轮三日预测。
@@ -89,13 +90,27 @@ Fact/Data -> Driver change -> Transmission mechanism -> Gold reaction -> Counter
 1. 最近 5 个交易时段的 XAU/USD、COMEX 或中国金价与 DXY/利率的标准化走势或对比。
 2. 三日 Base/Bull/Bear 情景占比，或利率、美元、资金流、避险、实物需求五类驱动权重。
 
-每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、单位和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 5 个，其余明细写入 Finance DB 或附录。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
+每个图表必须有 takeaway、ChartsView chart、最多 8 行的数据表 fallback、来源编号、时间戳、单位和缺口说明；Mermaid 只作兼容兜底。正文普通表格原则上不超过 5 个，其余明细写入 Finance DB 或附录。ChartsView 必须使用官方 `type + data + options` 静态 schema，禁止 `x-axis/series`、`labels/datasets` 等伪格式。图表 fence 必须是 ```` ```chartsview ````，普通 ```` ```yaml ```` 不算图表。完成后运行：
 
 ```bash
 python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/gold-market-3day-forecast-YYYY-MM-DD.md" --min-charts 2 --max-tables 5 --require-table-fallback
 ```
 
 图表校验失败时不得 `pass`。
+
+## Financial Alert Radar
+
+每轮必须检查五类预警并运行 `python3 scripts/owl-finance-alert-check.py <report>`：
+
+- `capital_flow`: 黄金 ETF 大额净流、COMEX/CFTC 持仓、成交/未平仓量异常；写清绝对量或变化阈值。
+- `fiscal_policy`: Fed/利率路径、财政赤字/发债、央行与监管变化对实际利率和美元的传导。
+- `earnings_window`: 未来 7 天主要黄金矿企、ETF 或强相关资产财报/披露；无事件也记录核验范围。
+- `black_swan`: 地缘升级、主权/银行/流动性风险、交易所异常、实物市场断层。
+- `technical_extreme`: RSI14、Stochastic、布林偏离或 20/60 日分位，必须给值、窗口和阈值。
+
+固定表头：`Category | Status | Severity | Signal / Threshold | Evidence As Of | Potential Impact | Invalidation / Next Check`。状态只允许 `active/watch/clear`；`clear` 也必须有来源、截至时间和状态改变阈值。预警只用于研究优先级，不是交易建议。
+
+任一 `active + high/critical` 预警必须额外调用 task-service `issue --type finance-alert --severity needs-review`，写清 threshold、source 和 next_check，供晨报展示。
 
 ## Previous Forecast Review
 
@@ -144,9 +159,10 @@ python3 skills/owl-chart/scripts/owl-chart-check.py "Obsidian/Work/Research/gold
 8. Base / Bull / Bear Scenarios
 9. Three-Day Forecast
 10. Risks And Data Gaps
-11. Finance DB Update
-12. Acceptance Self-Check
-13. 来源与关联
+11. Financial Alert Radar
+12. Finance DB Update
+13. Acceptance Self-Check
+14. 来源与关联
 
 正文必须形成“证据链 → 反证 → 意义 → 判断 → 预测”闭环。跨笔记双链只放文末。
 
@@ -167,6 +183,9 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-gold-YYYY-MM-DD.js
 - `thesis_checks`: 上一轮三日预测逐日回测；初次运行写 initial baseline。
 - `scenarios`: base / bull / bear 至少 3 条。
 - `watchlist`: 三个预测日期的验证变量和失效条件。
+- `alerts`: 资金流、财政/政策、财报窗口、黑天鹅、技术极值五类各 1 条；必须有阈值、证据、影响、失效与下一检查。
+
+每条 alert JSON 使用：`category, scope, status, severity, signal, threshold, observed_value, evidence, source_url, potential_impact, invalidation, next_check, expires_at`。状态只允许 `active/watch/clear`，严重度只允许 `critical/high/medium/low/none`。技术极值必须可复算，超买/超卖不能直接等同于涨跌预测。
 
 注意：`validate --date` 可能同时看到其他金融任务的当日记录，因此还必须查询刚写入的报告标题和 run_id，确认黄金记录本身存在，不能借用综合金融任务数据通过验收。
 
@@ -176,7 +195,8 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-gold-YYYY-MM-DD.js
 - 2-7 分钟：采集行情与五类驱动，记录 `collect`。
 - 7-11 分钟：回测、逻辑链和三日预测，记录 `analyze`。
 - 第 12 分钟停止新增搜索。
-- 第 15 分钟前完成报告、DB import、artifact 和 complete/fail。
+- 第 12-14 分钟直接运行 report、chart、alert、Finance DB 四个本地预检并立即修订；通过后才登记 artifact。
+- 第 15 分钟前完成一次 task-service quality-check 和 complete/fail；不得等待重试窗口或留下 active run。
 - 至少每 5 分钟调用 task-service `progress`。
 
 ## Acceptance
@@ -191,4 +211,5 @@ python3 scripts/owl-finance-db.py import-json --file /tmp/owl-gold-YYYY-MM-DD.js
 - 预测没有日期、验证数据或失效条件。
 - 无统计依据却给精确目标价/区间或伪精确概率。
 - 未写入 Finance DB，或无法按报告标题/run_id 查询到黄金记录。
+- Financial Alert Radar 缺类、无量化阈值/截至时间/来源，或 alert checker 未通过。
 - 输出任何交易建议、仓位、杠杆或收益承诺。

@@ -31,11 +31,17 @@ class ChartCheckTests(unittest.TestCase):
         path = self.write_report(
             """# Report
 
+Takeaway: values increased.
 ```chartsview
 type: Line
 data:
   - x: 1
     y: 2
+  - x: 2
+    y: 3
+options:
+  xField: "x"
+  yField: "y"
 ```
 
 | x | y |
@@ -48,7 +54,72 @@ Source: example
         result = self.checker.validate(path, min_charts=1, require_table_fallback=True, max_tables=1)
         self.assertTrue(result["ok"])
         self.assertEqual(result["metrics"]["charts"], 1)
+        self.assertEqual(result["metrics"]["valid_charts"], 1)
         self.assertEqual(result["metrics"]["tables"], 1)
+
+    def test_chartjs_and_ad_hoc_schemas_fail(self):
+        for body, expected in [
+            (
+                """type: line
+labels: [a, b]
+datasets:
+  - label: value
+    data: [1, 2]""",
+                "unsupported_or_mis-cased_type=line",
+            ),
+            (
+                """type: Bar
+x: [a, b]
+y: [1, 2]""",
+                "data_missing",
+            ),
+        ]:
+            with self.subTest(expected=expected):
+                path = self.write_report(
+                    f"""# Report
+
+Takeaway: example.
+```chartsview
+{body}
+```
+
+| x | y |
+|---|---|
+| a | 1 |
+
+Source: example
+"""
+                )
+                result = self.checker.validate(path, min_charts=1, require_table_fallback=True)
+                self.assertFalse(result["ok"])
+                self.assertTrue(any(expected in failure for failure in result["failures"]))
+
+    def test_referenced_fields_must_exist_in_every_row(self):
+        path = self.write_report(
+            """# Report
+
+Takeaway: example.
+```chartsview
+type: Column
+data:
+  - asset: A
+    move: 1
+  - asset: B
+options:
+  xField: "asset"
+  yField: "move"
+```
+
+| asset | move |
+|---|---|
+| A | 1 |
+
+Source: example
+"""
+        )
+        result = self.checker.validate(path, min_charts=1, require_table_fallback=True)
+        self.assertFalse(result["ok"])
+        self.assertIn("chart_1: data_row_2_missing_fields=move", result["failures"])
 
     def test_yaml_chart_and_excess_tables_fail(self):
         path = self.write_report(

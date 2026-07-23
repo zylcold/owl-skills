@@ -101,7 +101,13 @@ python3 scripts/owl-task-service.py artifact \
   --path "Obsidian/Work/Research/<topic>-YYYY-MM-DD.md"
 ```
 
-Research 必须保存具体外部 URL、来源/发布日期、抓取时间和数据时间戳。登记后立即运行结构化质量门：
+Research 必须保存具体外部 URL、来源/发布日期、抓取时间和数据时间戳。登记前先直接运行本地确定性预检并修订失败项：
+
+```bash
+python3 scripts/owl-report-quality-gate.py "Obsidian/Work/Research/<report>.md" --profile research
+```
+
+金融主任务还要直接运行其 chart checker、finance alert checker 和 Finance DB report-scoped validate。只有本地预检通过后才登记 artifact，然后运行结构化质量门：
 
 ```bash
 python3 scripts/owl-task-service.py quality-check \
@@ -109,7 +115,7 @@ python3 scripts/owl-task-service.py quality-check \
   --profile research
 ```
 
-返回 `ok=false` 时先修订报告，再重新运行 `quality-check`。若无法补齐，使用 `needs-review` 收口；不得请求 pass。
+返回 `ok=false` 时在当前 turn 立即修订报告，再重新运行 `quality-check`。金融、黄金和重点科技公司任务会额外执行真实 ChartsView schema 校验和五类 Financial Alert Radar 校验；不能用代码块数量或正文自报替代。10 分钟是最大修复窗口，不要 sleep 等待；若无法补齐，使用 `needs-review` 收口，不得请求 pass 或留下 active run。
 
 ### 5. Issue
 

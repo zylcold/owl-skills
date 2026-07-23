@@ -35,6 +35,7 @@ REPORTS_DIR = WORKSPACE / "Obsidian" / "Work" / "Owl" / "reports"
 RESEARCH_DIR = WORKSPACE / "Obsidian" / "Work" / "Research"
 QUALITY_GATE_SCRIPT = WORKSPACE / "scripts" / "owl-report-quality-gate.py"
 CHART_GATE_SCRIPT = WORKSPACE / "skills" / "owl-chart" / "scripts" / "owl-chart-check.py"
+FINANCE_ALERT_GATE_SCRIPT = WORKSPACE / "scripts" / "owl-finance-alert-check.py"
 TZ = dt.timezone(dt.timedelta(hours=8))
 
 PRIORITY_WEIGHTS = {"P0": 60, "P1": 25, "P2": 10, "P3": 5}
@@ -69,6 +70,11 @@ CHART_TABLE_LIMITS = {
     "owl-financial-research": 6,
     "owl-gold-research": 5,
     "owl-megacap-equity-research": 6,
+}
+FINANCE_ALERT_SKILLS = {
+    "owl-financial-research",
+    "owl-gold-research",
+    "owl-megacap-equity-research",
 }
 SOURCE_ALIASES = {
     "x-twitter": ("x-twitter", "x/twitter", "twitter", "x.com"),
@@ -972,6 +978,10 @@ def chart_table_limit(task: dict[str, Any]) -> int | None:
     return min(limits) if limits else None
 
 
+def finance_alert_required(task: dict[str, Any]) -> bool:
+    return bool(FINANCE_ALERT_SKILLS.intersection(task.get("skills") or []))
+
+
 def chart_quality_gate(path: Path, min_charts: int, max_tables: int | None = None) -> dict[str, Any]:
     command = [
         sys.executable,
@@ -1006,6 +1016,30 @@ def chart_quality_gate(path: Path, min_charts: int, max_tables: int | None = Non
     return payload
 
 
+def finance_alert_quality_gate(path: Path) -> dict[str, Any]:
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(FINANCE_ALERT_GATE_SCRIPT), str(path)],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "metrics": {}, "failures": ["finance alert gate timed out after 15 seconds"], "exit_code": 124}
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        payload = {
+            "ok": False,
+            "metrics": {},
+            "failures": [f"finance alert gate output was not JSON: {completed.stderr.strip() or completed.stdout.strip()}"],
+        }
+    payload["exit_code"] = completed.returncode
+    return payload
+
+
 def cmd_quality_check(args: argparse.Namespace) -> None:
     with locked():
         events = require_run(args.run_id)
@@ -1034,6 +1068,15 @@ def cmd_quality_check(args: argparse.Namespace) -> None:
                     result["ok"] = False
                     result.setdefault("failures", []).extend(
                         f"chart: {failure}" for failure in chart_result.get("failures", [])
+                    )
+            if finance_alert_required(task):
+                alert_result = finance_alert_quality_gate(artifact_path)
+                result.setdefault("metrics", {})["finance_alert_gate"] = alert_result.get("metrics", {})
+                result["finance_alert_required"] = True
+                if not alert_result.get("ok"):
+                    result["ok"] = False
+                    result.setdefault("failures", []).extend(
+                        f"finance_alert: {failure}" for failure in alert_result.get("failures", [])
                     )
         append_event(
             {

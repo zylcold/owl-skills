@@ -8,9 +8,13 @@ This repository contains:
 - `skills/owl-*`: Owl-specific skills for task service operation, research, reporting, finance, charting, and task management.
 - `scripts/owl-task-service.py`: local CLI task dispatch service used by the `owl-task-service` skill.
 - `scripts/owl-report-quality-gate.py`: deterministic report and chart acceptance checks.
+- `scripts/owl-finance-db.py`: local SQLite finance research and alert history service; database files remain private and ignored.
+- `scripts/owl-finance-alert-check.py`: deterministic five-category financial alert radar validation.
+- `scripts/owl-morning-report.sh`: run audit with active financial alert visibility.
 - `scripts/owl-dispatch-precheck.sh` and `scripts/owl-watch-stale-precheck.sh`: lightweight command wrappers for cron-driven dispatch and stale-run handling.
 - `examples/tasks.example.json`: minimal sanitized task definition/state file.
 - `tests/`: standard-library regression tests for task lifecycle, report gates, and chart validation.
+- Finance primary skills validate real Charts View `type + data + options` schemas and track capital flow, fiscal/policy, earnings-window, black-swan, and technical-extreme alerts.
 
 Not included:
 
